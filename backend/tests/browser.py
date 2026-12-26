@@ -27,7 +27,7 @@ with sync_playwright() as pw:
         page.wait_for_function("l=>document.documentElement.lang===l", arg=lang)
         shot(lang)
     click("लिखकर बताएं")
-    page.locator("textarea").fill("मुझे कढ़ाई सीखनी है")
+    page.locator("textarea").fill("मुझे कढ़ाई पसंद है")
     click("आगे")
     page.locator("textarea").fill("20 मिनट रोज़, ₹300")
     click("सुझाव देखें")

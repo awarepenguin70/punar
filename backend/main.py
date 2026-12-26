@@ -8,6 +8,9 @@ from . import providers as p
 from .models import State, Lang, Speech, Ask, Resource
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+from . import market
+
+app.include_router(market.router)
 counts = Counter()
 cache = {}
 
@@ -74,6 +77,7 @@ def state(request: Request, response: Response, body: State | None = None):
         db.execute("create table if not exists sessions(id text primary key,data text)")
         if request.method == "DELETE":
             db.execute("delete from sessions where id=?", (key,))
+            market.erase(db, key)
             response.delete_cookie("punar")
             return State()
         response.set_cookie(

@@ -107,3 +107,31 @@ def test_live():
         )
 
     asyncio.run(smoke())
+
+
+def test_market(client):
+    buyer = TestClient(app, headers=h)
+    stranger = TestClient(app, headers=h)
+    for c in (client, buyer, stranger):
+        c.get("/api/state")
+    data = dict(title="Flower", details="Cotton", price=35000)
+    path = "/api/market"
+    assert client.post(path, json=dict(data, photo="invalid")).status_code == 422
+    pid = client.post(path, json=data).json()["id"]
+    item = path + "/" + pid
+    assert not buyer.get(path).json()[0]["mine"]
+    assert buyer.post(item + "/ask", json={"text": "Blue?"}).status_code == 200
+    assert stranger.get(path).json()[0]["requests"] == []
+    q = client.get(path).json()[0]["requests"][0]
+    assert (
+        buyer.post(path + "/" + q["id"] + "/reply", json={"text": "fake"}).status_code
+        == 404
+    )
+    client.post(path + "/" + q["id"] + "/reply", json={"text": "Yes"})
+    assert buyer.get(path).json()[0]["requests"][0]["reply"] == "Yes"
+    assert buyer.delete(item).status_code == 404
+    assert buyer.post(item + "/sold").status_code == 409
+    assert client.post(item + "/sold").status_code == 200
+    assert stranger.get(path).json() == []
+    client.delete("/api/state")
+    assert buyer.get(path).json() == []

@@ -83,7 +83,7 @@ async def assistant(a: Ask):
         ),
         "plan": (
             Plan,
-            "Build a hands-on beginner project for the chosen hobby, paced to daily time and budget. Include gathering, practice and finishing, quantities, one optional local selling idea and packaging.",
+            "Build a hands-on beginner project for the chosen hobby, paced to daily time and budget. For each step supply_ids MUST list only the zero-based indices in supplies needed for that step. Use [] when nothing is needed. Include gathering, practice and finishing, quantities, one optional local selling idea and packaging.",
         ),
         "help": (
             Advice,

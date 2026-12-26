@@ -34,6 +34,9 @@ class Supply(Model):
 
 
 class Step(Model):
+    supply_ids: list[Annotated[int, Field(ge=0, le=11)]] | None = Field(
+        default=None, max_length=12
+    )
     title: Text
     instruction: Text
     minutes: int = Field(ge=1, le=240)

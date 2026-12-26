@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     p.route("**/api/voice/transcribe*", inbound)
 
     def choices(r):
-        assert r.request.post_data_json["question"] == "embroidery"
+        assert r.request.post_data_json["question"] == "sewing flowers"
         r.fulfill(
             json={
                 "reply": "A flower project",
@@ -52,7 +52,7 @@ with sync_playwright() as pw:
     p.wait_for_function("()=>document.querySelector('textarea').value==='embroider'")
     with wave.open(io.BytesIO(clips[0])) as w:
         assert w.getframerate() == 16000 and 0 < w.getnframes() <= 480000
-    p.locator("textarea").fill("embroidery")
+    p.locator("textarea").fill("sewing flowers")
     p.get_by_text("Next", exact=True).click()
     p.locator("textarea").fill("20 minutes")
     p.get_by_text("Show my options").click()

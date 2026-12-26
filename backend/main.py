@@ -18,7 +18,7 @@ async def guard(req: Request, next):
     if req.method != "GET":
         if req.headers.get("x-punar") != "1":
             return Response(status_code=403)
-        n = req.headers.get("content-length", "")
+        n = req.headers.get("content-length", "0" if req.method == "DELETE" else "")
         if not n.isdigit() or int(n) > 1100000:
             return Response(status_code=413)
     if req.url.path.startswith("/api/"):

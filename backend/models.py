@@ -82,7 +82,17 @@ class Entry(Model):
     note: str = Field(max_length=120)
 
 
+Basket = Annotated[
+    dict[
+        Annotated[str, Field(pattern="^[a-z]{1,20}$")],
+        Annotated[int, Field(strict=True, ge=1, le=10)],
+    ],
+    Field(max_length=11),
+]
+
+
 class State(Model):
+    cart: Basket = Field(default_factory=dict)
     lang: Lang = "en"
     profile: str = Field(default="", max_length=500)
     choices: Choices | None = None

@@ -8,7 +8,9 @@ from . import providers as p
 from .models import State, Lang, Speech, Ask, Resource
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-from . import market
+from . import market, checkout
+
+app.include_router(checkout.router)
 
 app.include_router(market.router)
 counts = Counter()
@@ -56,7 +58,7 @@ async def guard(req: Request, next):
             "Cache-Control": "no-store",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
-            "Content-Security-Policy": "default-src 'self'; img-src 'self' https://i.ytimg.com; media-src 'self' blob:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'",
+            "Content-Security-Policy": "default-src 'self'; script-src 'self' https://checkout.razorpay.com; frame-src https://*.razorpay.com; connect-src 'self' https://*.razorpay.com; img-src 'self' https://*.razorpay.com https://i.ytimg.com; media-src 'self' blob:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'",
         }
     )
     return r
@@ -78,6 +80,7 @@ def state(request: Request, response: Response, body: State | None = None):
         if request.method == "DELETE":
             db.execute("delete from sessions where id=?", (key,))
             market.erase(db, key)
+            checkout.erase(db, key)
             response.delete_cookie("punar")
             return State()
         response.set_cookie(
@@ -89,7 +92,7 @@ def state(request: Request, response: Response, body: State | None = None):
             secure=os.getenv("COOKIE_SECURE") == "1",
         )
         if request.method == "PUT":
-            if not body:
+            if not body or not body.cart.keys() <= checkout.PRICES.keys():
                 raise HTTPException(422)
             db.execute(
                 "insert or replace into sessions values(?,?)",

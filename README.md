@@ -1,0 +1,91 @@
+# punar · पुनर्
+
+*it's never too late to begin again.*
+
+A mother who spent years making time for her family may now have twenty minutes to herself. Finding a tutorial, remembering which materials she owns and picking up yesterday’s stitch can take longer than that. Punar puts those steps in one place. A finished gift is a complete outcome. Selling it is optional.
+
+![Home with starter crafts](screenshots/home.png)
+
+[Hindi journey](screenshots/journey.png) · [Materials](screenshots/materials.png) · [Kannada](screenshots/kn.png) · [Tamil](screenshots/ta.png) · [Pricing](screenshots/earn.png) · [90-second demo, feedback and social drafts](docs/demo.md)
+
+## Try it locally
+
+Use Python 3.12 and Node 22.16+ with npm. Run from the repository root.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+(cd frontend && npm ci && npx tsc && npx vite build)
+cp -n .env.example .env
+python -m uvicorn backend.main:app --port 8173 --no-access-log
+```
+
+Open http://127.0.0.1:8173 in Chrome. Rebuild the UI after editing. The process reads environment variables. For an edited local .env use the following command instead of the last line above. Use a trusted local file only.
+
+```sh
+set -a; . ./.env; set +a
+python -m uvicorn backend.main:app --port 8173 --no-access-log
+```
+
+| Variable | Meaning |
+|---|---|
+| SARVAM_API_KEY | Optional server secret enabling the three live services |
+| YOUTUBE_API_KEY | Optional server key with YouTube Data API v3 enabled |
+| DB_PATH | SQLite file, defaults to punar.sqlite locally and /data/punar.sqlite in Docker |
+| COOKIE_SECURE | Set to 1 for HTTPS and 0 for localhost HTTP |
+| PORT | Container port, default 8080 |
+
+**Current status.** Local text mode was exercised in Chrome with no provider keys. Choose Hindi, type an interest, choose embroidery, save the search, mark supplies, complete a step and refresh. The keyless guide ranks three translated starter projects by keyword. It does not tailor costs or timing to your answers. The calculator defaults are editable examples in rupees. Ledger entries are separate, stored in integer paise and never move money. No hosted service or live provider results are claimed.
+
+## Built with Sarvam
+
+The [React interaction flow](frontend/src/main.tsx) calls the [FastAPI routes](backend/main.py). All provider requests live in [providers.py](backend/providers.py).
+
+* [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api) transcribes up to 30 seconds of [mono browser audio](frontend/src/audio.ts). Review or edit the transcript before submitting. The server checks WAV size, rate and duration. It keeps no audio file.
+* [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions) uses V2 chat completions in JSON mode for three recommendations, a project with supplies and milestones, step help and a listing draft. [Pydantic schemas](backend/models.py) check the returned data. The model cannot open links or execute actions.
+* [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) reads recommendations, steps, guidance and payment education using language-specific voices. Native playback controls support pause and replay. Close stops playback. Text stays available after failure.
+
+```mermaid
+flowchart LR
+ Browser[React and TypeScript] -->|same origin| API[FastAPI]
+ API -->|hashed session ID| DB[(SQLite)]
+ API -->|WAV| STT[Saaras]
+ API -->|profile and question| LLM[Sarvam 105B]
+ API -->|read aloud| TTS[Bulbul]
+ API -->|optional search| YT[YouTube Data API]
+ Browser -->|user opens link| External[Learning and vendor sites]
+```
+
+## Links and data
+
+[YouTube search.list](https://developers.google.com/youtube/v3/docs/search/list) requests up to three videos with a language preference. Results are cached for ten minutes in memory. Without results, save or open the labelled search instead. Only validated video IDs build watch and thumbnail links. Amazon India is a search link. Duolingo is linked for recognised language hobbies. Community links search for nearby workshops. Meesho opens the seller site. WhatsApp opens a user-reviewed share draft. External pages can vary by location. Amazon and Meesho blocked automated checks (503 and 403). No prices, seller accounts, orders or group memberships are fetched. See [NPCI UPI guidance](https://www.npci.org.in/what-we-do/upi/faqs).
+
+A one-year HttpOnly cookie identifies this browser. Anyone sharing that browser profile can see its records. Delete data in the footer before leaving a shared device. Clearing cookies alone loses access without deleting the database row. Reload after saving. A new project replaces the active checklist with confirmation. Saved lessons and ledger history stay. Generated text stays in its original language when switching UI language. Voice, prompts and selected read-aloud text go to Sarvam when enabled. Lesson queries go to YouTube when configured. Avoid private details. Logs contain request IDs, timings, statuses and token counts when available. The browser console measures recording through audio availability including review time.
+
+## Tests
+
+```sh
+python -m pip install pytest playwright
+python -m pytest -q
+# With the keyless server running and Google Chrome installed
+python backend/tests/browser.py
+python backend/tests/voice_browser.py
+# Only with an exported key and permission to use API credits
+LIVE=1 python -m pytest -q backend/tests/test_api.py -k test_live
+```
+
+The first browser test writes screenshots. The second uses a synthetic microphone and intercepted provider responses. The live test synthesizes Hindi, transcribes the WAV and requests recommendations and a plan. Run this before a live demo. It incurs usage. These tests cannot assess accent recognition or teaching quality.
+
+## Single-container deployment
+
+```sh
+docker build -t punar .
+docker run --rm --env-file .env -p 127.0.0.1:8080:8080 -v punar-data:/data punar
+```
+
+For a future HTTPS host, use one instance, a persistent volume writable by UID 10001 at /data, secure cookies, server secrets, HTTPS termination and GET /health. Microphone access requires localhost or HTTPS. Health reports configuration, not credential validity. Keep access logs off or redact queries. The in-memory limits reset each minute and on restart. Configure a provider spending cap and trusted proxy limits before public traffic.
+
+## What comes next
+
+Validate real calls in each language with native speakers, check vendor links on target devices, test low-end phones with assistive technology, add an account recovery option and automatic expiry of abandoned data, then support simultaneous projects. The current demo saves a whole session snapshot, so simultaneous tabs can overwrite changes. Voice capture uses ScriptProcessorNode for this prototype. Migrate to AudioWorklet for longer-term browser support.

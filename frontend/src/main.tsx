@@ -1,3 +1,15 @@
+import { CartPage } from "./Cart";
+import { ShoppingCart } from "lucide-react";
+import {
+  changed,
+  findItem,
+  count,
+  command,
+  rupee,
+  sum,
+  type Cart,
+  type Store,
+} from "./Products";
 import { Kit, required } from "./Kit";
 import { Market } from "./Market";
 import { capture, intent, EngineClass } from "./voice";
@@ -30,6 +42,7 @@ import "./style.css";
 type Resource = { title: string; query: string; video: string };
 type Choices = { reply: string; options: Hobby[] };
 type State = Account & {
+  cart: Cart;
   page: number;
   lang: Lang;
   profile: string;
@@ -60,7 +73,20 @@ async function request(
 const json = async (path: string, data?: unknown) =>
   (await request(path, data)).json();
 const enc = encodeURIComponent;
-function App({ initial, live }: { initial: State; live: boolean }) {
+function App({
+  initial,
+  live,
+  inventory,
+}: {
+  initial: State;
+  live: boolean;
+  inventory: Store;
+}) {
+  const [store, setStore] = useState(inventory),
+    [paying, lock] = useState(false);
+  const backPage = useRef(1);
+  const [cartRevision, bump] = useState(0);
+
   const [paused, pause] = useState(false);
   const [speaking, speakingNow] = useState(false),
     [spoken, fromVoice] = useState(false),
@@ -83,7 +109,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
   const { plan, hobby, lang, page, done, items, saved } = s,
     t = labels(lang),
     cards = catalog(lang),
-    locked = busy || recording;
+    locked = busy || recording || paying;
   const next = plan?.steps.findIndex((_, i) => !done.includes(i)) ?? -1;
   const step = plan?.steps[next < 0 ? plan.steps.length - 1 : next];
   const current = page === 5 ? plan?.steps.at(-1) : step;
@@ -136,6 +162,8 @@ function App({ initial, live }: { initial: State; live: boolean }) {
     play("");
   }
   function go(page: number) {
+    if (page === 6 && s.page !== 6) backPage.current = s.page;
+
     clear();
     update({ page });
     window.scrollTo(0, 0);
@@ -251,8 +279,78 @@ function App({ initial, live }: { initial: State; live: boolean }) {
       question: question.slice(0, 500),
       context: context.slice(0, 500),
     });
+  function setItem(i: number, value: string) {
+    const p = findItem(plan?.supplies[i].name || "");
+    update({
+      items: items.map((v, j) => (i === j ? value : v)),
+      cart: p && value !== "need" ? changed(s.cart, p.id, 0) : s.cart,
+    });
+  }
+  function voiceCart() {
+    const action = command(input);
+    if (!action) return false;
+    const p = findItem(input);
+    const ids = plan
+      ? page === 4
+        ? plan.supplies.map((_, i) => i)
+        : required(plan, Math.max(0, plan.steps.indexOf(current!)))
+      : [];
+    let cart = { ...s.cart };
+    const i =
+      plan?.supplies.findIndex((x) => findItem(x.name)?.id === p?.id) ?? -1;
+    if (action === "cart") {
+      go(6);
+    } else if (action === "all" && plan) {
+      for (const n of ids) {
+        const item = plan.supplies[n],
+          product = findItem(item.name);
+        if (
+          product &&
+          !item.optional &&
+          items[n] === "need" &&
+          !cart[product.id]
+        )
+          cart[product.id] = 1;
+      }
+    } else if (p && action === "remove") {
+      cart = changed(cart, p.id, 0);
+    } else if (p && action === "own" && i >= 0) {
+      cart = changed(cart, p.id, 0);
+    } else if (p && action === "add" && i >= 0 && items[i] === "need") {
+      const n = Number(
+        input.match(/\b([1-9]|10)\b/)?.[1] ||
+          (/two|दो|ಎರಡು|இரண்டு/i.test(input) ? 2 : 1),
+      );
+      cart = changed(cart, p.id, (cart[p.id] || 0) + n);
+    } else {
+      explain(t.voiceCart);
+      run(() => listen(t.voiceCart));
+      return true;
+    }
+    if (action !== "cart") {
+      clear();
+      bump((v) => v + 1);
+      update({
+        cart,
+        items:
+          action === "own" ? items.map((v, j) => (j === i ? "own" : v)) : items,
+      });
+    }
+    const text =
+      t.cart +
+      " · " +
+      count(cart) +
+      " · " +
+      t.total +
+      " " +
+      rupee(sum(cart, store.prices));
+    explain(text);
+    run(() => listen(text));
+    return true;
+  }
   function submit() {
     if (mode === "intro") {
+      if (voiceCart()) return;
       const cmd = intent(input);
       if (
         typeof cmd === "number" &&
@@ -407,11 +505,12 @@ function App({ initial, live }: { initial: State; live: boolean }) {
       <Kit
         index={index}
         plan={plan}
-        subject={hobby?.name || ""}
+        cart={s.cart}
+        prices={store.prices}
+        save={(cart) => update({ cart })}
+        open={() => go(6)}
         items={items}
-        setItem={(i, k) =>
-          update({ items: items.map((v, j) => (i === j ? k : v)) })
-        }
+        setItem={setItem}
         read={read}
         t={t}
       />
@@ -431,6 +530,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
     <section>
       <label htmlFor="answer">{t[mode]}</label>
       {read(t[mode])}
+      {plan && mode === "intro" && <small>{t.voiceCart}</small>}
       <textarea
         autoFocus
         id="answer"
@@ -554,6 +654,14 @@ function App({ initial, live }: { initial: State; live: boolean }) {
               ))}
             </select>
           </label>
+          <button
+            disabled={locked}
+            className="cartButton"
+            onClick={() => go(6)}
+          >
+            <ShoppingCart />
+            {t.cart} ({count(s.cart)})
+          </button>
         </div>
       </header>
       <main>
@@ -822,6 +930,28 @@ function App({ initial, live }: { initial: State; live: boolean }) {
               )}
             </>
           )}
+          {page === 6 && (
+            <CartPage
+              key={cartRevision}
+              store={store}
+              cart={s.cart}
+              lang={lang}
+              t={t}
+              save={(cart) => update({ cart })}
+              talk={talk}
+              read={read}
+              back={() => go(plan ? backPage.current : 0)}
+              lock={lock}
+              post={async (url, data) => {
+                await queue.current;
+                return json(url, data);
+              }}
+              complete={(r) => {
+                setStore({ ...store, history: [r, ...store.history] });
+                set({ ...s, cart: {} });
+              }}
+            />
+          )}
           {page === 2 && (
             <>
               <h1>{t.community}</h1>
@@ -908,7 +1038,10 @@ function App({ initial, live }: { initial: State; live: boolean }) {
 }
 const root = createRoot(document.getElementById("root")!);
 Promise.all([json("/api/state"), json("/health")])
-  .then(([s, h]) => root.render(<App initial={s} live={h.voice} />))
+  .then(async ([s, h]) => [s, h, await json("/api/shop")])
+  .then(([s, h, inventory]) =>
+    root.render(<App initial={s} live={h.voice} inventory={inventory} />),
+  )
   .catch(() =>
     root.render(
       <button onClick={() => location.reload()}>

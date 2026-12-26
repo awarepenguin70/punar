@@ -1,3 +1,11 @@
+import {
+  changed,
+  findItem,
+  ProductImage,
+  rupee,
+  sum,
+  type Cart,
+} from "./Products";
 import type { Plan } from "./catalog";
 import type { ReactNode } from "react";
 import { ShoppingBag } from "lucide-react";
@@ -15,7 +23,10 @@ export function Kit({
   setItem,
   t,
   read,
-  subject,
+  cart,
+  save,
+  prices,
+  open,
 }: {
   plan: Plan;
   index: number;
@@ -23,14 +34,29 @@ export function Kit({
   setItem: (i: number, k: string) => void;
   t: Record<string, string>;
   read: (s: string) => ReactNode;
-  subject: string;
+  cart: Cart;
+  save: (cart: Cart) => void;
+  prices: Cart;
+  open: () => void;
 }) {
   const ids =
     index < 0 ? plan.supplies.map((_, i) => i) : required(plan, index);
   if (!ids.length) return null;
   const essential = ids.filter((i) => !plan.supplies[i].optional);
   const missing = essential.filter((i) => items[i] === "need");
-  const words = missing.map((i) => plan.supplies[i].name).join(", ");
+  const words = missing
+    .map((i) => {
+      const x = plan.supplies[i];
+      const p = findItem(x.name);
+      return x.name + " " + (p ? rupee(prices[p.id]) : t.noStock);
+    })
+    .join(", ");
+  const extra: Cart = {};
+  for (const i of missing) {
+    const p = findItem(plan.supplies[i].name);
+    if (p && !cart[p.id]) extra[p.id] = 1;
+  }
+  const add = sum(extra, prices);
   return (
     <section className="kit">
       <div className="row">
@@ -42,25 +68,39 @@ export function Kit({
       </div>
       <p>
         {missing.length ? t.thanks : t.ready}{" "}
-        {read(missing.length ? t.thanks + " " + words : t.ready)}
+        {read(
+          missing.length
+            ? t.thanks + " " + words + ". " + t.total + " " + rupee(add)
+            : t.ready,
+        )}
       </p>
+      <small className="demoLabel">{t.demo}</small>
+      {add > 0 && (
+        <button className="wide" onClick={() => save({ ...cart, ...extra })}>
+          {t.addAll} · {rupee(add)}
+        </button>
+      )}
       {ids.map((i) => {
         const x = plan.supplies[i],
-          q = encodeURIComponent(subject + " " + x.name);
+          p = findItem(x.name);
         return (
           <div className="supply" key={i}>
-            <div className="row">
+            <div className="skurow">
+              {p && <ProductImage id={p.id} />}
               <div>
-                <b>
-                  {x.name} × {x.quantity}
-                </b>
+                <b>{x.name}</b>
                 <small>
-                  {x.optional ? t.optional : t.essential} · {x.purpose}
+                  {p?.pack || x.quantity} ·{" "}
+                  {x.optional ? t.optional : t.essential}
                 </small>
               </div>
+              {p && <strong>{rupee(prices[p.id])}</strong>}
+            </div>
+            <small>{x.purpose}</small>
+            <div className="row">
               <select
-                value={items[i]}
                 aria-label={x.name}
+                value={items[i]}
                 onChange={(e) => setItem(i, e.target.value)}
               >
                 {["need", "own", "bought"].map((k) => (
@@ -69,22 +109,30 @@ export function Kit({
                   </option>
                 ))}
               </select>
+              {items[i] === "need" &&
+                (p ? (
+                  cart[p.id] ? (
+                    <button className="inCart" onClick={open}>
+                      ✓ {t.inCart} ({cart[p.id]})
+                    </button>
+                  ) : (
+                    <button onClick={() => save(changed(cart, p.id, 1))}>
+                      + {t.add}
+                    </button>
+                  )
+                ) : (
+                  <small>{t.noStock}</small>
+                ))}
             </div>
-            {items[i] === "need" && (
-              <details>
-                <summary>
-                  {t.buy} · {x.name}
-                </summary>
-                <small>{t.checkout}</small>
-                <div className="row">
-                  <a href={"https://www.amazon.in/s?k=" + q}>Amazon.in ↗</a>
-                  <a href={"https://www.meesho.com/search?q=" + q}>Meesho ↗</a>
-                </div>
-              </details>
-            )}
           </div>
         );
       })}
+      {Object.keys(cart).length > 0 && (
+        <button className="wide" onClick={open}>
+          <ShoppingBag />
+          {t.cart} · {rupee(sum(cart, prices))}
+        </button>
+      )}
     </section>
   );
 }

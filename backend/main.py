@@ -31,10 +31,12 @@ async def guard(req: Request, next):
         if counts.get("minute") != bucket:
             counts.clear()
             counts["minute"] = bucket
-        paid = req.url.path != "/api/state"
+        paid = req.url.path.startswith(
+            ("/api/voice/", "/api/assistant/", "/api/resources", "/api/shop/")
+        )
         for key, limit in [
             ((req.client.host, paid), 30 if paid else 180),
-            ("global", 120 if paid else 1000),
+            (("global", paid), 120 if paid else 1000),
         ]:
             counts[key] += 1
             if counts[key] > limit:

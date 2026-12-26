@@ -110,4 +110,4 @@ class State(Model):
         default_factory=lambda: [15000, 2000, 10000, 35000], min_length=4, max_length=4
     )
     description: str = Field(default="", max_length=500)
-    page: int = Field(default=0, ge=0, le=5)
+    page: int = Field(default=0, ge=0, le=6)

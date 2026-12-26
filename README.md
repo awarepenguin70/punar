@@ -11,12 +11,23 @@ A mother who spent years making time for her family may now have twenty minutes 
 ## A guided journey
 
 1. On Home tap **How do I start?** for spoken guidance, or **Talk to punar**. Say “I want to learn hand embroidery”, check the transcript and tap Next. The three starter crafts can open directly. Other interests go through discovery. “Show supplies”, “What do I do next?” and “Open my shop” navigate to the corresponding step. Voice commands never post, order or pay.
-2. [For this lesson](screenshots/kit.png) shows the current step’s materials. Mark what you already own. Expand Find supplies to search Amazon India or Meesho. Check prices and pay there, then return and mark Purchased. No retailer order is created or imported by Punar. Udemy search is an external option alongside YouTube. Check costs and language before enrolling.
+2. [For this lesson](screenshots/kit.png) shows the current step’s materials. Mark what you already own. Choose Add missing essentials to put the current lesson’s required items into one shared cart. Owned, purchased and optional items are skipped. Optional items can be added separately. See [product cards](screenshots/products.png) and [cart](screenshots/cart.png). Udemy search is an external option alongside YouTube. Check costs and language before enrolling.
 3. **My earnings → My shop → List an item** opens a draft. Start with an editable example price or calculate your own below the shop. Add a photo and description, preview and publish to Community. Alternatively copy the text and open Facebook Marketplace to finish manually. No Facebook account connection or cross-posting is configured.
 4. In another browser profile connected to this same server, open Community and ask a private question. The seller refreshes My shop and replies. One question and reply per buyer per listing. The seller can remove a listing or confirm a completed sale after independently receiving payment. The recorded amount is the listed price and can be removed from the ledger. Posting alone has no effect on revenue.
 5. This is a local demo. People outside localhost cannot shop here. Published photos and descriptions are shared across sessions on this instance. Photos are resized, re-encoded and stored in SQLite. Reset deletes your posts and associated enquiries. There is no account recovery, payment processing, shipping, dispute resolution or moderation. Use synthetic product details in tests. Before public access add identity, moderation, transactional sale reconciliation and storage quotas.
 
 Without a Sarvam key, speech recognition uses the [browser speech API](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) where available. Audio may be sent to the browser vendor. Device voices, languages, permissions and network support vary. Typed input is always available. Browser voice actions are tested with controlled inputs, not real speech quality.
+
+## Try the voice cart
+
+Start Hand embroidery. “Add everything I need” adds cloth, a needle pack and thread for ₹277 in sample prices. Say “remove needles”, “add two needles” or “show my cart”. Review the transcription and tap Next. You can also change quantities by touch, listen to the total, or mark supplies as owned to remove them. One cart follows the browser session across lessons and projects. The eleven illustrated demo products cover all three starter projects. Generated lessons may suggest additional materials with no matching SKU. Those remain checklist-only.
+
+### Checkout modes
+
+* With both payment variables empty, use Review order → Practise checkout. This is a local SQLite simulation. It creates a practice receipt and clears the matching cart.
+* To use [Razorpay Standard Checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/), add the **test** Key ID and secret to the ignored .env and restart the backend with that environment. Confirm that the cart says Razorpay test mode. Review the order, tap the test payment button, and use Razorpay’s test methods. Cancellation retains the cart. Invalid or live key configurations disable checkout.
+* The [server](backend/checkout.py) recomputes the amount in paise, creates the provider order, checks callback signatures and fetches the payment to verify order, amount, currency and capture. If capture is pending, use Check payment in the same tab. The browser receives the public key ID only. No checkout submits by voice.
+* Both modes are exercises. There is no charge, shipment, retailer integration or automatic update to supplies owned or seller earnings. Receipts are per session and reset clears them. Do not use real payment details. No webhook reconciliation is implemented for interrupted callbacks. The test gateway has been exercised with mocked responses only.
 
 ## Try it locally
 
@@ -41,6 +52,8 @@ python -m uvicorn backend.main:app --port 8173 --no-access-log
 | Variable | Meaning |
 |---|---|
 | SARVAM_API_KEY | Optional server secret enabling the three live services |
+| RAZORPAY_KEY_ID | Test Key ID beginning with rzp_test_ |
+| RAZORPAY_KEY_SECRET | Matching test secret, backend only |
 | YOUTUBE_API_KEY | Optional server key with YouTube Data API v3 enabled |
 | DB_PATH | SQLite file, defaults to punar.sqlite locally and /data/punar.sqlite in Docker |
 | COOKIE_SECURE | Set to 1 for HTTPS and 0 for localhost HTTP |
@@ -63,13 +76,14 @@ flowchart LR
  API -->|WAV| STT[Saaras]
  API -->|profile and question| LLM[Sarvam 105B]
  API -->|read aloud| TTS[Bulbul]
+ API -->|test orders and capture checks| RZ[Razorpay test]
  API -->|optional search| YT[YouTube Data API]
  Browser -->|user opens link| External[Learning and vendor sites]
 ```
 
 ## Links and data
 
-[YouTube search.list](https://developers.google.com/youtube/v3/docs/search/list) requests up to three videos with a language preference. Results are cached for ten minutes in memory. Without results, save or open the labelled search instead. Only validated video IDs build watch and thumbnail links. Amazon India is a search link. Duolingo is linked for recognised language hobbies. Community links search for nearby workshops. Meesho opens the seller site. WhatsApp opens a user-reviewed share draft. External pages can vary by location. Amazon and Meesho blocked automated checks (503 and 403). No prices, seller accounts, orders or group memberships are fetched. See [NPCI UPI guidance](https://www.npci.org.in/what-we-do/upi/faqs).
+[YouTube search.list](https://developers.google.com/youtube/v3/docs/search/list) requests up to three videos with a language preference. Results are cached for ten minutes in memory. Without results, save or open the labelled search instead. Only validated video IDs build watch and thumbnail links. Duolingo is linked for recognised language hobbies. Community links search for nearby workshops. Meesho opens the seller site. WhatsApp opens a user-reviewed share draft. External pages can vary by location.  No prices, seller accounts, orders or group memberships are fetched. See [NPCI UPI guidance](https://www.npci.org.in/what-we-do/upi/faqs).
 
 A one-year HttpOnly cookie identifies this browser. Anyone sharing that browser profile can see its records. Delete data in the footer before leaving a shared device. Clearing cookies alone loses access without deleting the database row. Reload after saving. A new project replaces the active checklist with confirmation. Saved lessons and ledger history stay. Generated text stays in its original language when switching UI language. With a key, voice, prompts and selected read-aloud text go to Sarvam. Lesson queries go to YouTube when configured. Avoid private details. Logs contain request IDs, timings, statuses and token counts when available. The browser console measures recording through audio availability including review time.
 
@@ -82,11 +96,12 @@ python -m pytest -q
 python backend/tests/browser.py
 python backend/tests/voice_browser.py
 python backend/tests/shop_browser.py
+python backend/tests/cart_browser.py
 # Only with an exported key and permission to use API credits
 LIVE=1 python -m pytest -q backend/tests/test_api.py -k test_live
 ```
 
-The first browser test writes screenshots. The second uses a synthetic microphone and intercepted provider responses. The third tests guided navigation and a local private buyer exchange. Run browser tests against a disposable database. The live test synthesizes Hindi, transcribes the WAV and requests recommendations and a plan. Run this before a live demo. It incurs usage. These tests cannot assess accent recognition or teaching quality.
+The first browser test writes screenshots. The second uses a synthetic microphone and intercepted provider responses. The third tests guided navigation and a local private buyer exchange. The fourth tests voice cart updates, practice checkout, cancellation and mocked Razorpay success. Run browser tests against a disposable database without keys. The live test synthesizes Hindi, transcribes the WAV and requests recommendations and a plan. Run this before a live demo. It incurs usage. These tests cannot assess accent recognition or teaching quality.
 
 ## Single-container deployment
 

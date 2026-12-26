@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(4000)
     page.on("pageerror", lambda e: print(e))
     page.on("response", lambda r: print(r.status, r.url) if r.status >= 400 else None)
-    page.goto("http://127.0.0.1:8173")
+    page.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
 
     def click(label):
         page.get_by_role("button", name=label, exact=True).first.click()

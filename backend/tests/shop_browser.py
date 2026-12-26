@@ -12,7 +12,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(5000)
         page.add_init_script("""window.SpeechRecognition=class{ start(){setTimeout(()=>{this.onresult({results:[[{transcript:'I want to learn hand embroidery'}]]});this.onend()},50)} };
   window.speechSynthesis.speak=u=>{window.heard=u.text;u.onend()}""")
-        page.goto("http://127.0.0.1:8173")
+        page.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
         page.locator("article").first.wait_for()
         return page
 
@@ -27,8 +27,9 @@ with sync_playwright() as pw:
     assert "Scissors" not in p.evaluate("window.heard")
     kit = p.locator(".kit").first
     kit.locator("select").first.select_option("own")
-    kit.get_by_text("Find supplies · Needle").click()
-    assert "Needle" in kit.locator("a:visible").last.get_attribute("href")
+    assert kit.locator(".sku").count() == 4
+    kit.get_by_text("Add missing essentials", exact=False).click()
+    assert kit.get_by_text("In cart", exact=False).count() == 2
     kit.scroll_into_view_if_needed()
     p.wait_for_timeout(200)
     p.screenshot(path="screenshots/kit.png")

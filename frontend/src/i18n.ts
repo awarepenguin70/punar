@@ -1,6 +1,31 @@
 export const langs = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ", ta: "தமிழ்" };
 export type Lang = keyof typeof langs;
-const rows = `course|Find classes on Udemy|Udemy पर कोर्स खोजें|Udemy ತರಗತಿ ಹುಡುಕಿ|Udemy வகுப்பு தேடவும்
+const rows = `cart|Cart|कार्ट|ಕಾರ್ಟ್|கூடை
+demo|Demo products · Sample prices|डेमो सामान · उदाहरण के दाम|ಮಾದರಿ ವಸ್ತುಗಳು ಮತ್ತು ಬೆಲೆಗಳು|மாதிரி பொருட்கள் மற்றும் விலைகள்
+addAll|Add missing essentials|बाकी ज़रूरी चीज़ें जोड़ें|ಬೇಕಾದ ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿ|தேவையானவற்றைச் சேர்
+add|Add to cart|कार्ट में जोड़ें|ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ|கூடையில் சேர்
+inCart|In cart|कार्ट में है|ಕಾರ್ಟ್‌ನಲ್ಲಿದೆ|கூடையில் உள்ளது
+noStock|Not in the demo catalogue|डेमो सूची में नहीं है|ಮಾದರಿ ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲ|மாதிரிப் பட்டியலில் இல்லை
+less|One less|एक घटाएं|ಒಂದು ಕಡಿಮೆ|ஒன்று குறை
+moreQty|One more|एक बढ़ाएं|ಒಂದು ಹೆಚ್ಚಿಸಿ|ஒன்று கூட்டு
+total|Total|कुल|ಒಟ್ಟು|மொத்தம்
+review|Review order|ऑर्डर देखें|ಆರ್ಡರ್ ಪರಿಶೀಲಿಸಿ|ஆர்டரைச் சரிபார்
+orders|Test orders|टेस्ट ऑर्डर|ಪರೀಕ್ಷಾ ಆರ್ಡರ್‌ಗಳು|சோதனை ஆர்டர்கள்
+localCheckout|Practice only.|सिर्फ़ अभ्यास।|ಅಭ್ಯಾಸ ಮಾತ್ರ.|பயிற்சி மட்டும்.
+invalid|Checkout unavailable. Check test credentials.|टेस्ट कुंजियाँ जाँचें।|ಪರೀಕ್ಷಾ ಕೀ ಪರಿಶೀಲಿಸಿ.|சோதனை விசைகளைச் சரிபார்க்கவும்.
+testMode|Razorpay test mode|Razorpay टेस्ट मोड|Razorpay ಪರೀಕ್ಷೆ|Razorpay சோதனை
+noMoney|No money will be taken. Nothing will be shipped.|पैसे नहीं कटेंगे। सामान नहीं भेजा जाएगा।|ಹಣ ಕಡಿತವಿಲ್ಲ. ವಸ್ತು ಕಳಿಸುವುದಿಲ್ಲ.|பணம் பிடிக்கப்படாது. பொருட்கள் அனுப்பப்படாது.
+simulate|Practise checkout|अभ्यास पूरा करें|ಅಭ್ಯಾಸ ಮಾಡಿ|பயிற்சி செய்
+simulated|Practice complete|अभ्यास पूरा हुआ|ಅಭ್ಯಾಸ ಮುಗಿದಿದೆ|பயிற்சி முடிந்தது
+pay|Pay with Razorpay · Test|Razorpay टेस्ट भुगतान|Razorpay ಪರೀಕ್ಷಾ ಪಾವತಿ|Razorpay சோதனை செலுத்து
+verified|Test payment verified|टेस्ट भुगतान की पुष्टि हुई|ಪರೀಕ್ಷಾ ಪಾವತಿ ದೃಢಪಟ್ಟಿದೆ|சோதனைக் கட்டணம் சரிபார்க்கப்பட்டது
+cancelled|Checkout closed. Your cart is saved.|कार्ट सुरक्षित है। भुगतान बंद हुआ।|ಕಾರ್ಟ್ ಉಳಿಸಲಾಗಿದೆ.|கூடை சேமிக்கப்பட்டது.
+failed|Checkout couldn’t start. Try again.|शुरू नहीं हुआ। फिर कोशिश करें।|ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.|மீண்டும் முயலுங்கள்.
+pending|Payment not yet verified. Check again before retrying.|पुष्टि बाकी है। फिर जाँचें।|ದೃಢಪಟ್ಟಿಲ್ಲ. ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ.|இன்னும் உறுதியாகவில்லை. மீண்டும் சரிபார்க்கவும்.
+retryVerify|Check payment|भुगतान जाँचें|ಪಾವತಿ ಪರಿಶೀಲಿಸಿ|கட்டணத்தைச் சரிபார்
+emptyCart|Your cart is empty. Choose supplies in a lesson.|कार्ट खाली है। पाठ से सामान चुनें।|ಕಾರ್ಟ್ ಖಾಲಿ. ಪಾಠದಲ್ಲಿ ವಸ್ತು ಆರಿಸಿ.|கூடை காலி. பாடத்தில் பொருட்களைத் தேர்வு செய்யவும்.
+voiceCart|Try saying “add everything I need”, “remove needles” or “show my cart”.|बोलें “सब जोड़ें”, “सुई हटाएं” या “कार्ट दिखाएं”।|“ಎಲ್ಲ ಸೇರಿಸಿ”, “ಸೂಜಿ ತೆಗೆದುಹಾಕಿ” ಅಥವಾ “ಕಾರ್ಟ್ ತೋರಿಸಿ” ಎನ್ನಿ.|“எல்லாம் சேர்”, “ஊசி நீக்கு” அல்லது “கூடை காட்டு” எனச் சொல்லுங்கள்.
+course|Find classes on Udemy|Udemy पर कोर्स खोजें|Udemy ತರಗತಿ ಹುಡುಕಿ|Udemy வகுப்பு தேடவும்
 courseHint|Check language and fees before enrolling on Udemy.|Udemy पर नाम लिखाने से पहले भाषा और शुल्क देखें।|Udemy ನಲ್ಲಿ ಸೇರುವ ಮೊದಲು ಭಾಷೆ ಮತ್ತು ಶುಲ್ಕ ನೋಡಿ.|Udemy இல் சேரும் முன் மொழி மற்றும் கட்டணத்தைப் பாருங்கள்.
 pause|Pause|रोकें|ವಿರಾಮ|இடைநிறுத்து
 resume|Resume|फिर सुनें|ಮುಂದುವರಿಸಿ|தொடர்

@@ -1,0 +1,1 @@
+Acceptance: correct a spoken answer, choose one of three hobbies, save a lesson, mark supplies, resume the next step, optionally cost a product and record a sale. Four languages, isolated sessions, usable without audio.

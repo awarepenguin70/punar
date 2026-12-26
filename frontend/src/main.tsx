@@ -434,18 +434,21 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                     ) : (
                       <>
                         <p>{t.intro}</p>
+                        {!live && <small>{t.offline}</small>}
                         <div className="row">
+                          {live && (
+                            <button
+                              onClick={() => {
+                                show("intro");
+                                mic();
+                              }}
+                            >
+                              <Mic />
+                              {t.speak}
+                            </button>
+                          )}
                           <button
-                            onClick={() => {
-                              show("intro");
-                              if (live) mic();
-                            }}
-                          >
-                            <Mic />
-                            {t.speak}
-                          </button>
-                          <button
-                            className="light"
+                            className={live ? "light" : ""}
                             onClick={() => show("intro")}
                           >
                             <Keyboard />
@@ -524,7 +527,6 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                       </article>
                     ))}
                   </div>
-                  {!live && <p>{t.offline}</p>}
                 </>
               )}
             </>

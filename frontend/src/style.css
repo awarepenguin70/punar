@@ -395,3 +395,12 @@ audio {
     height: 112px;
   }
 }
+.hero small {
+  margin-bottom: 14px;
+}
+.fields label {
+  min-width: 0;
+}
+:focus {
+  scroll-margin-bottom: 120px;
+}

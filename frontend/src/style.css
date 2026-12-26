@@ -404,3 +404,58 @@ audio {
 :focus {
   scroll-margin-bottom: 120px;
 }
+.kit h3,
+.kit p {
+  margin: 0;
+}
+.kit .row {
+  justify-content: space-between;
+}
+.kit > .row {
+  justify-content: flex-start;
+}
+.kit > .row b {
+  margin-left: auto;
+}
+.supply {
+  border-top: 1px solid var(--edge);
+  padding: 14px 0 4px;
+}
+.supply:first-of-type {
+  margin-top: 12px;
+}
+.supply select {
+  font-size: 16px;
+}
+.supply details summary {
+  color: #913b22;
+}
+.listing {
+  margin-top: 16px;
+  padding: 18px;
+  background: #fffaf1;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+}
+.listing label {
+  margin-bottom: 10px;
+}
+.listing input {
+  width: 100%;
+}
+.product {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  background: #eee9de;
+  border-radius: 14px;
+}
+#market button {
+  margin: 10px 0;
+}
+#market > .spread {
+  margin-top: 0;
+}
+.guide {
+  margin-top: 12px;
+}

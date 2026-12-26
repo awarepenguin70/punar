@@ -17,6 +17,7 @@ export type Plan = {
     title: string;
     instruction: string;
     needs: string;
+    supply_ids?: number[] | null;
     minutes: number;
     query: string;
   }[];
@@ -96,18 +97,39 @@ export function catalog(lang: Lang) {
         title: rest[n],
         instruction: rest[n + 1],
         minutes: i ? 10 : 20,
-        needs: start,
+        supply_ids: kitIds(i, n / 2),
+        needs: kitIds(i, n / 2)
+          .map((j) => start.split(",")[j])
+          .join(", "),
         query: query + " " + rest[n],
       })),
-      supplies: start
-        .split(",")
-        .map((name, j) => ({
-          name,
-          purpose: uses.split(",")[j],
-          quantity: "1",
-          optional: i === 0 && j === 3,
-        })),
+      supplies: start.split(",").map((name, j) => ({
+        name,
+        purpose: uses.split(",")[j],
+        quantity: "1",
+        optional: i === 0 && j === 3,
+      })),
     };
     return { hobby, plan, i };
   });
+}
+
+export function kitIds(i: number, step: number) {
+  return [
+    [
+      [0, 1, 2, 3],
+      [0, 1, 2, 3],
+      [0, 2, 4],
+    ],
+    [
+      [0, 1],
+      [0, 1, 2],
+      [0, 2],
+    ],
+    [
+      [0, 1],
+      [0, 1],
+      [0, 2],
+    ],
+  ][i][step];
 }

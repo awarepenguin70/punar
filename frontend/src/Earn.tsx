@@ -14,12 +14,14 @@ export type Account = {
 const money = (n: number) =>
   "₹" + (n / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 export function Earn({
+  shop,
   t,
   s,
   update,
   read,
   generate,
 }: {
+  shop: React.ReactNode;
   t: Record<string, string>;
   s: Account & { plan: Plan | null };
   update: (p: Partial<Account>) => void;
@@ -34,6 +36,7 @@ export function Earn({
   return (
     <>
       <h1>{t.earn}</h1>
+      {shop}
       {plan && (
         <section className="mint">
           <h2>{plan.project}</h2>

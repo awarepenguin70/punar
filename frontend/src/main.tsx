@@ -1,3 +1,6 @@
+import { Kit, required } from "./Kit";
+import { Market } from "./Market";
+import { capture, intent, EngineClass } from "./voice";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -58,6 +61,10 @@ const json = async (path: string, data?: unknown) =>
   (await request(path, data)).json();
 const enc = encodeURIComponent;
 function App({ initial, live }: { initial: State; live: boolean }) {
+  const [paused, pause] = useState(false);
+  const [speaking, speakingNow] = useState(false),
+    [spoken, fromVoice] = useState(false),
+    [hint, explain] = useState("");
   const [s, set] = useState(initial),
     [mode, show] = useState(""),
     [input, type] = useState(""),
@@ -111,7 +118,17 @@ function App({ initial, live }: { initial: State; live: boolean }) {
       }
     });
   }
+  function silence() {
+    pause(false);
+    window.speechSynthesis?.cancel();
+    window.speechSynthesis?.resume();
+    speakingNow(false);
+    play("");
+  }
   function clear() {
+    silence();
+    explain("");
+    fromVoice(false);
     show("");
     say("");
     type("");
@@ -135,6 +152,24 @@ function App({ initial, live }: { initial: State; live: boolean }) {
     }
   }
   async function listen(text: string) {
+    silence();
+    if (!live) {
+      if (!window.speechSynthesis) {
+        explain(text);
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang + "-IN";
+      utter.rate = 0.88;
+      utter.onend = () => speakingNow(false);
+      utter.onerror = () => {
+        speakingNow(false);
+        explain(text);
+      };
+      speakingNow(true);
+      window.speechSynthesis.speak(utter);
+      return;
+    }
     play("");
     const res = await request("/api/voice/synthesize", {
       lang,
@@ -151,23 +186,46 @@ function App({ initial, live }: { initial: State; live: boolean }) {
       startTime.current = 0;
     }
   }
-  const read = (text: string) =>
-    live && (
-      <button
-        className="light"
-        disabled={locked}
-        onClick={() => run(() => listen(text))}
-      >
-        <Volume2 />
-        {t.listen}
-      </button>
-    );
+  const read = (text: string) => (
+    <button
+      className="light"
+      disabled={locked}
+      onClick={() => run(() => listen(text))}
+    >
+      <Volume2 />
+      {t.listen}
+    </button>
+  );
   function mic() {
     if (recording) {
       stop.current();
       return;
     }
     play("");
+    silence();
+    fromVoice(true);
+    if (!live) {
+      if (!EngineClass) {
+        explain(t.unavailable);
+        return;
+      }
+      try {
+        stop.current = capture(
+          lang,
+          type,
+          () => rec(false),
+          () => {
+            rec(false);
+            explain(t.unavailable);
+          },
+        );
+        rec(true);
+      } catch {
+        rec(false);
+        explain(t.unavailable);
+      }
+      return;
+    }
     startTime.current = performance.now();
     run(async () => {
       stop.current = await record((blob) => {
@@ -195,6 +253,46 @@ function App({ initial, live }: { initial: State; live: boolean }) {
     });
   function submit() {
     if (mode === "intro") {
+      const cmd = intent(input);
+      if (
+        typeof cmd === "number" &&
+        (spoken || /learn|start|सीख|कलिय|ಕಲಿ|கற்க/i.test(input))
+      ) {
+        if (plan && hobby?.name === cards[cmd].hobby.name) {
+          go(1);
+          run(() => listen(step!.instruction));
+          return;
+        }
+        choose(cards[cmd].hobby, input);
+        return;
+      }
+      if (cmd === "sell" && !/learn|सीख|ಕಲಿ|கற்க/i.test(input)) {
+        go(3);
+        run(() => listen(t.store + ". " + t.newPost));
+        return;
+      }
+      if (cmd === "resume" || cmd === "supplies") {
+        if (plan) {
+          go(cmd === "resume" ? 1 : 4);
+          run(() =>
+            listen(
+              cmd === "resume"
+                ? step!.instruction
+                : plan.supplies
+                    .filter((_, i) => items[i] === "need")
+                    .map((x) => x.name)
+                    .join(", ") || t.ready,
+            ),
+          );
+          return;
+        }
+        if (spoken || cmd === "resume") {
+          explain(t.guide);
+          run(() => listen(t.guide));
+          return;
+        }
+      }
+
       keep(input);
       type("");
       show("details");
@@ -240,23 +338,23 @@ function App({ initial, live }: { initial: State; live: boolean }) {
         );
     });
   }
-  function choose(h: Hobby) {
+  function choose(h: Hobby, profile = s.profile) {
     if (plan && !confirm(t.replace)) return;
     run(async () => {
       const preset = cards.find((c) => c.hobby.name === h.name);
       let result: Plan;
       try {
         result = live
-          ? await ask("plan", h.name, s.profile || h.why)
+          ? await ask("plan", h.name, profile || h.why)
           : preset!.plan;
       } catch (e) {
         if (!preset) throw e;
         result = preset.plan;
         fail(true);
       }
-      show("");
-      play("");
+      clear();
       update({
+        profile,
         page: 1,
         plan: result,
         hobby: h,
@@ -266,9 +364,69 @@ function App({ initial, live }: { initial: State; live: boolean }) {
         choices: null,
       });
       window.scrollTo(0, 0);
-      if (live) await listen(result.reply + " " + result.steps[0].instruction);
+      const names = required(result, 0)
+        .filter((i) => !result.supplies[i].optional)
+        .map((i) => result.supplies[i].name);
+      if (live || spoken || (profile === input && !!input))
+        await listen(
+          [t.thanks, h.name, ...names, result.steps[0].instruction].join(". "),
+        );
     });
   }
+  const talk = (
+    <button
+      onClick={() => {
+        clear();
+        show("intro");
+        window.scrollTo(0, 0);
+        mic();
+      }}
+    >
+      <Mic />
+      {t.speak}
+    </button>
+  );
+  const guide = (
+    <button
+      className="light"
+      onClick={() => {
+        const text =
+          plan && step
+            ? t.next + ". " + step.title + ". " + step.instruction
+            : t.guide;
+        explain(text);
+        run(() => listen(text));
+      }}
+    >
+      <Volume2 />
+      {t.helpMe}
+    </button>
+  );
+  const kit = (index: number) =>
+    plan && (
+      <Kit
+        index={index}
+        plan={plan}
+        subject={hobby?.name || ""}
+        items={items}
+        setItem={(i, k) =>
+          update({ items: items.map((v, j) => (i === j ? k : v)) })
+        }
+        read={read}
+        t={t}
+      />
+    );
+  const market = (seller: boolean) => (
+    <Market
+      key={String(seller)}
+      seller={seller}
+      title={plan?.project || ""}
+      details={s.description}
+      price={s.costs[3]}
+      t={t}
+      record={(entry) => update({ entries: [entry, ...s.entries] })}
+    />
+  );
   const form = mode && (
     <section>
       <label htmlFor="answer">{t[mode]}</label>
@@ -282,7 +440,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
         onChange={(e) => type(e.target.value)}
       />
       <div className="row">
-        {live && micBtn}
+        {micBtn}
         <button disabled={locked || !input.trim()} onClick={submit}>
           {mode === "details" ? t.find : t.more}
           <ArrowRight />
@@ -292,7 +450,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
         </button>
       </div>
       {reply && <p>{reply}</p>}
-      <small>{live ? t.privacy : t.offline}</small>
+      <small>{live ? t.privacy : t.browser}</small>
     </section>
   );
   const lesson = (r: Resource) => {
@@ -400,6 +558,35 @@ function App({ initial, live }: { initial: State; live: boolean }) {
       </header>
       <main>
         <div role="status" className="status">
+          {speaking && (
+            <>
+              <button
+                className="light"
+                onClick={() => {
+                  if (paused) window.speechSynthesis.resume();
+                  else window.speechSynthesis.pause();
+                  pause(!paused);
+                }}
+              >
+                {paused ? t.resume : t.pause}
+              </button>
+              <button onClick={silence}>{t.stop}</button>
+            </>
+          )}
+          {hint && (
+            <div>
+              {hint}
+              <button
+                className="light"
+                onClick={() => {
+                  silence();
+                  explain("");
+                }}
+              >
+                {t.close}
+              </button>
+            </div>
+          )}
           {busy && t.wait}
           {error && t.error}
           {unsaved && <button onClick={() => update({})}>{t.saveErr}</button>}
@@ -429,26 +616,16 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                           {t.journey}
                           <ArrowRight />
                         </button>
+                        {talk}
                         {read(step!.instruction)}
                       </>
                     ) : (
                       <>
                         <p>{t.intro}</p>
-                        {!live && <small>{t.offline}</small>}
                         <div className="row">
-                          {live && (
-                            <button
-                              onClick={() => {
-                                show("intro");
-                                mic();
-                              }}
-                            >
-                              <Mic />
-                              {t.speak}
-                            </button>
-                          )}
+                          {talk}
                           <button
-                            className={live ? "light" : ""}
+                            className="light"
                             onClick={() => show("intro")}
                           >
                             <Keyboard />
@@ -456,6 +633,10 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                           </button>
                         </div>
                       </>
+                    )}
+                    {guide}
+                    {!live && (
+                      <small>{EngineClass ? t.browser : t.unavailable}</small>
                     )}
                   </div>
                   <div className="heroart">
@@ -539,40 +720,8 @@ function App({ initial, live }: { initial: State; live: boolean }) {
               {actions}
               {page === 4 ? (
                 <>
-                  <h2>{t.shop}</h2>
-                  {plan.supplies.map((x, i) => (
-                    <section key={i}>
-                      <h3>
-                        {x.name} × {x.quantity}
-                      </h3>
-                      <p>
-                        {x.optional ? t.optional : t.essential} · {x.purpose}
-                      </p>
-                      <div className="row">
-                        <select
-                          aria-label={x.name}
-                          value={items[i]}
-                          onChange={(e) =>
-                            update({
-                              items: items.map((v, j) =>
-                                j === i ? e.target.value : v,
-                              ),
-                            })
-                          }
-                        >
-                          {["need", "own", "bought"].map((k) => (
-                            <option value={k} key={k}>
-                              {t[k]}
-                            </option>
-                          ))}
-                        </select>
-                        <a href={"https://www.amazon.in/s?k=" + enc(x.name)}>
-                          Amazon.in ↗
-                        </a>
-                        {read(x.name + " " + x.purpose)}
-                      </div>
-                    </section>
-                  ))}
+                  {kit(-1)}
+                  <button onClick={() => go(1)}>{t.continue}</button>
                 </>
               ) : (
                 current && (
@@ -584,9 +733,11 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                       <h2>{current.title}</h2>
                       <p>{current.instruction}</p>
                       <p>
-                        {current.minutes} {t.min} · {current.needs}
+                        {current.minutes} {t.min}{" "}
+                        {plan.supplies.length === 0 && current.needs}
                       </p>
                       {read(current.instruction)}
+                      {talk}
                       {live && (
                         <button
                           className="light"
@@ -606,6 +757,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                         </button>
                       )}
                     </section>
+                    {kit(plan.steps.indexOf(current))}
                     {(videos.length
                       ? videos
                       : [
@@ -616,6 +768,15 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                           },
                         ]
                     ).map(lesson)}
+                    <a
+                      href={
+                        "https://www.udemy.com/courses/search/?q=" +
+                        enc((hobby?.name || "") + " " + langs[lang])
+                      }
+                    >
+                      {t.course} ↗
+                    </a>
+                    <small>{t.courseHint}</small>
                     {/language|english|भाषा|ಭಾಷೆ|மொழி/i.test(
                       hobby?.name || "",
                     ) && <a href="https://www.duolingo.com/">Duolingo ↗</a>}
@@ -640,7 +801,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
                             {x.minutes} {t.min}
                           </summary>
                           {x.instruction}
-                          <p>{x.needs}</p>
+                          {plan.supplies.length ? kit(i) : <p>{x.needs}</p>}
                           {read(x.instruction)}
                           {lesson({
                             title: x.query,
@@ -664,6 +825,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
           {page === 2 && (
             <>
               <h1>{t.community}</h1>
+              {market(false)}
               <p>{t.group}</p>
               {cards.map(({ hobby: h }, i) => (
                 <div key={i}>
@@ -681,6 +843,7 @@ function App({ initial, live }: { initial: State; live: boolean }) {
           )}
           {page === 3 && (
             <Earn
+              shop={market(true)}
               t={t}
               s={s}
               update={update}

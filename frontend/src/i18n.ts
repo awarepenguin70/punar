@@ -1,6 +1,46 @@
 export const langs = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ", ta: "தமிழ்" };
 export type Lang = keyof typeof langs;
-const rows = `home|Home|होम|ಮುಖಪುಟ|முகப்பு
+const rows = `course|Find classes on Udemy|Udemy पर कोर्स खोजें|Udemy ತರಗತಿ ಹುಡುಕಿ|Udemy வகுப்பு தேடவும்
+courseHint|Check language and fees before enrolling on Udemy.|Udemy पर नाम लिखाने से पहले भाषा और शुल्क देखें।|Udemy ನಲ್ಲಿ ಸೇರುವ ಮೊದಲು ಭಾಷೆ ಮತ್ತು ಶುಲ್ಕ ನೋಡಿ.|Udemy இல் சேரும் முன் மொழி மற்றும் கட்டணத்தைப் பாருங்கள்.
+pause|Pause|रोकें|ವಿರಾಮ|இடைநிறுத்து
+resume|Resume|फिर सुनें|ಮುಂದುವರಿಸಿ|தொடர்
+store|My shop|मेरी दुकान|ನನ್ನ ಅಂಗಡಿ|என் கடை
+market|Punar market|पुनर् बाज़ार|ಪುನರ್ ಮಾರುಕಟ್ಟೆ|புனர் சந்தை
+local|Local demo. Only people on this Punar server can see listings. Payment and delivery are arranged separately.|स्थानीय डेमो। सिर्फ़ इस सर्वर के लोग देख सकते हैं। भुगतान और डिलीवरी अलग से तय करें।|ಸ್ಥಳೀಯ ಡೆಮೊ. ಈ ಸರ್ವರ್ ಬಳಕೆದಾರರಿಗೆ ಮಾತ್ರ ಕಾಣುತ್ತದೆ. ಪಾವತಿ ಮತ್ತು ವಿತರಣೆ ಪ್ರತ್ಯೇಕ.|உள்ளூர் மாதிரி. இந்த சேவையக பயனர்களுக்கு மட்டும் தெரியும். கட்டணமும் விநியோகமும் தனியே.
+newPost|List an item|सामान बेचें|ವಸ್ತು ಮಾರಾಟಕ್ಕೆ ಇಡಿ|பொருளை விற்க
+photo|Product photo (optional)|फ़ोटो (वैकल्पिक)|ಚಿತ್ರ (ಐಚ್ಛಿಕ)|படம் (விருப்பம்)
+product|Item name|वस्तु का नाम|ಹೆಸರು|பொருள் பெயர்
+description|Description|विवरण|ವಿವರ|விவரம்
+preview|Preview listing|पोस्ट देखें|ಮುನ್ನೋಟ|முன்னோட்டம்
+visible|Your photo and text will be visible to everyone here. Remove personal details first.|फ़ोटो और विवरण यहाँ सबको दिखेंगे। निजी जानकारी हटाएं।|ಚಿತ್ರ ಮತ್ತು ವಿವರ ಎಲ್ಲರಿಗೂ ಕಾಣುತ್ತದೆ. ಖಾಸಗಿ ಮಾಹಿತಿ ತೆಗೆದುಹಾಕಿ.|படமும் விவரமும் அனைவருக்கும் தெரியும். தனிப்பட்ட தகவலை நீக்கவும்.
+publish|Publish on Punar|पुनर् पर डालें|ಪುನರ್‌ನಲ್ಲಿ ಪ್ರಕಟಿಸಿ|புனரில் வெளியிடு
+published|Listed in Community|समुदाय में दिख रहा है|ಸಮುದಾಯದಲ್ಲಿ ಪ್ರಕಟವಾಗಿದೆ|சமூகத்தில் வெளியானது
+editPost|Edit|बदलें|ತಿದ್ದು|திருத்து
+copy|Copy listing|कॉपी करें|ನಕಲಿಸಿ|நகலெடு
+copied|Copied|कॉपी हो गया|ನಕಲಾಗಿದೆ|நகலெடுத்தது
+manual|Paste the details, add your photo and publish on Facebook yourself.|Facebook पर विवरण पेस्ट करें, फ़ोटो लगाएं और खुद पोस्ट करें।|Facebook ನಲ್ಲಿ ವಿವರ ಅಂಟಿಸಿ, ಚಿತ್ರ ಹಾಕಿ ಪ್ರಕಟಿಸಿ.|Facebook இல் விவரம் ஒட்டி படம் சேர்த்து நீங்களே வெளியிடுங்கள்.
+refresh|Refresh|फिर देखें|ಮತ್ತೆ ನೋಡಿ|புதுப்பி
+empty|No listings yet.|अभी कोई सामान नहीं है।|ಇನ್ನೂ ವಸ್ತುಗಳಿಲ್ಲ.|இன்னும் பொருட்கள் இல்லை.
+inquire|Buyer question|खरीदार का सवाल|ಖರೀದಿದಾರರ ಪ್ರಶ್ನೆ|வாங்குபவர் கேள்வி
+respond|Seller reply|विक्रेता का जवाब|ಮಾರಾಟಗಾರರ ಉತ್ತರ|விற்பனையாளர் பதில்
+send|Send privately|निजी संदेश भेजें|ಖಾಸಗಿ ಸಂದೇಶ ಕಳುಹಿಸಿ|தனியாக அனுப்பு
+private|Only buyer and seller can see this. Never send a PIN or OTP.|केवल खरीदार और विक्रेता देखेंगे। PIN या OTP न भेजें।|ಖರೀದಿದಾರ ಮತ್ತು ಮಾರಾಟಗಾರರಿಗೆ ಮಾತ್ರ. PIN ಅಥವಾ OTP ಕಳಿಸಬೇಡಿ.|இருவருக்கு மட்டும். PIN அல்லது OTP அனுப்ப வேண்டாம்.
+sent|Sent. Refresh to check for replies.|भेज दिया। जवाब के लिए फिर देखें।|ಕಳುಹಿಸಲಾಗಿದೆ. ಉತ್ತರಕ್ಕೆ ಮತ್ತೆ ನೋಡಿ.|அனுப்பியது. பதிலுக்குப் புதுப்பிக்கவும்.
+sold|Sold|बिक गया|ಮಾರಾಟವಾಗಿದೆ|விற்றது
+mark|Record a completed sale|बिक्री दर्ज करें|ಮಾರಾಟ ದಾಖಲಿಸಿ|விற்பனையைப் பதிவு செய்
+confirmSale|Payment received? Close listing and record|भुगतान मिल गया? पोस्ट बंद करके बिक्री दर्ज करें|ಹಣ ಬಂದಿದೆಯೇ? ಮಾರಾಟ ದಾಖಲಿಸಿ|பணம் வந்ததா? விற்பனையைப் பதிவு செய்
+kit|For this lesson|इस पाठ के लिए|ಈ ಪಾಠಕ್ಕೆ|இந்தப் பாடத்திற்கு
+checkout|Compare prices and pay on the store’s site. Return here to mark what you bought.|दुकान की साइट पर दाम देखें और भुगतान करें। लौटकर खरीदी चीज़ें चुनें।|ಅಂಗಡಿ ಸೈಟ್‌ನಲ್ಲಿ ಬೆಲೆ ನೋಡಿ ಪಾವತಿಸಿ. ಹಿಂದಿರುಗಿ ಖರೀದಿಸಿದ ವಸ್ತು ಗುರುತಿಸಿ.|கடையில் விலை பார்த்துப் பணம் செலுத்துங்கள். திரும்பி வாங்கியதைக் குறிக்கவும்.
+ready|You have the essentials. Let’s begin!|ज़रूरी चीज़ें तैयार हैं। शुरू करें!|ಎಲ್ಲ ಸಿದ್ಧ. ಆರಂಭಿಸೋಣ!|தேவையானவை தயார். தொடங்கலாம்!
+buy|Find supplies|सामान खोजें|ಸಾಮಗ್ರಿ ಹುಡುಕಿ|பொருட்கள் தேடு
+thanks|Thank you for starting! Check what you already have first.|शुरू करने के लिए धन्यवाद! पहले देखें घर में क्या है।|ಆರಂಭಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು! ಮೊದಲು ಮನೆಯಲ್ಲಿರುವುದನ್ನು ನೋಡಿ.|தொடங்கியதற்கு நன்றி! முதலில் வீட்டில் இருப்பதைப் பாருங்கள்.
+guide|Say “I want to learn hand embroidery”, “show supplies” or “open my shop”. Check the words, then choose Next.|बोलें “कढ़ाई सीखनी है”, “सामान दिखाएं” या “मेरी दुकान खोलें”। शब्द जाँचकर आगे दबाएं।|“ಕಸೂತಿ ಕಲಿಯಬೇಕು”, “ಸಾಮಗ್ರಿ ತೋರಿಸಿ” ಅಥವಾ “ನನ್ನ ಅಂಗಡಿ ತೆರೆಯಿರಿ” ಎನ್ನಿ. ಪರಿಶೀಲಿಸಿ ಮುಂದೆ ಒತ್ತಿ.|“பூத்தையல் கற்க வேண்டும்”, “பொருட்கள் காட்டு” அல்லது “என் கடை திற” எனக் கூறி சரிபார்த்து அடுத்து அழுத்தவும்.
+browser|Starter guide · Speech uses your browser and may go to its provider. You can also type.|शुरुआती गाइड · आवाज़ ब्राउज़र की सेवा को भेजी जा सकती है। आप लिख भी सकती हैं।|ಆರಂಭಿಕ ಮಾರ್ಗದರ್ಶಿ · ಧ್ವನಿ ಬ್ರೌಸರ್ ಸೇವೆಗೆ ಹೋಗಬಹುದು. ಬರೆಯಲೂಬಹುದು.|தொடக்க வழிகாட்டி · குரல் உலாவி சேவைக்கு அனுப்பப்படலாம். எழுதலாம்.
+unavailable|Voice input isn’t available here. Type below or choose a project.|यहाँ बोलने की सुविधा नहीं है। लिखें या प्रोजेक्ट चुनें।|ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. ಬರೆಯಿರಿ ಅಥವಾ ಯೋಜನೆ ಆರಿಸಿ.|குரல் உள்ளீடு இல்லை. எழுதவும் அல்லது திட்டம் தேர்ந்தெடுக்கவும்.
+helpMe|How do I start?|कैसे शुरू करूँ?|ಹೇಗೆ ಆರಂಭಿಸಲಿ?|எப்படி தொடங்குவது?
+stop|Stop audio|आवाज़ रोकें|ಧ್ವನಿ ನಿಲ್ಲಿಸಿ|ஒலியை நிறுத்து
+continue|Continue my lesson|पाठ जारी रखें|ಪಾಠ ಮುಂದುವರಿಸಿ|பாடத்தைத் தொடரவும்
+home|Home|होम|ಮುಖಪುಟ|முகப்பு
 journey|My journey|मेरी यात्रा|ನನ್ನ ಪಯಣ|என் பயணம்
 community|Community|समुदाय|ಸಮುದಾಯ|சமூகம்
 earn|My earnings|मेरी कमाई|ನನ್ನ ಗಳಿಕೆ|என் வருமானம்

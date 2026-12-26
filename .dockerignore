@@ -1,0 +1,9 @@
+**
+!frontend/
+!frontend/src/
+!frontend/src/**
+!frontend/*.json
+!frontend/index.html
+!backend/
+!backend/*.py
+!backend/requirements.txt

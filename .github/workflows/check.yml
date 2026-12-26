@@ -1,0 +1,26 @@
+name: checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r backend/requirements.txt pytest playwright
+      - run: python -m pytest -q
+      - run: cd frontend && npm ci && npx tsc && npx vite build
+      - run: playwright install --with-deps chromium
+      - run: |
+          uvicorn backend.main:app --port 8173 --no-access-log &
+          curl --retry 8 --retry-connrefused http://127.0.0.1:8173/health
+          export CHROME_CHANNEL=''
+          python backend/tests/browser.py
+          python backend/tests/voice_browser.py
+      - run: docker build -t punar .

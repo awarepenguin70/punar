@@ -1,6 +1,17 @@
 export const langs = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ", ta: "தமிழ்" };
 export type Lang = keyof typeof langs;
-const rows = `backPart|Previous part|पिछला भाग|ಹಿಂದಿನ ಭಾಗ|முந்தைய பகுதி
+const rows = `watch|Watch video|वीडियो देखें|ವಿಡಿಯೋ ನೋಡಿ|வீடியோ பார்
+videoHint|Video starts muted. Say “pause”, “replay” or “slow it down”.|वीडियो बिना आवाज़ शुरू होगा। “वीडियो रोकें”, “दोबारा” या “धीमा करें” कहें।|ವಿಡಿಯೋ ಮೌನವಾಗಿ ಆರಂಭವಾಗುತ್ತದೆ. “ವಿಡಿಯೋ ನಿಲ್ಲಿಸಿ”, “ಮತ್ತೆ” ಅಥವಾ “ನಿಧಾನ” ಎನ್ನಿ.|வீடியோ ஒலி இல்லாமல் தொடங்கும். “வீடியோ நிறுத்து”, “மீண்டும்” அல்லது “மெதுவாக” சொல்லுங்கள்.
+videoAsk|Say “play video” to watch.|देखने के लिए “वीडियो चलाओ” कहें।|“ವಿಡಿಯೋ ತೋರಿಸಿ” ಎನ್ನಿ.|“வீடியோ காட்டு” சொல்லுங்கள்.
+videoError|Video unavailable. Follow the instructions here.|वीडियो नहीं चला। यहाँ दिए निर्देश देखें।|ವಿಡಿಯೋ ಲಭ್ಯವಿಲ್ಲ. ಇಲ್ಲಿನ ಸೂಚನೆ ನೋಡಿ.|வீடியோ கிடைக்கவில்லை. இங்குள்ள வழிமுறைகளைப் பாருங்கள்.
+tapVideo|Press play on the video to start.|वीडियो पर प्ले दबाएं।|ವಿಡಿಯೋ ಮೇಲೆ ಪ್ಲೇ ಒತ್ತಿ.|வீடியோவில் பிளே அழுத்தவும்.
+videoPaused|Paused. Say “play video” to continue.|रुका है। आगे के लिए “वीडियो चलाओ” कहें।|ವಿರಾಮ. “ವಿಡಿಯೋ ತೋರಿಸಿ” ಎನ್ನಿ.|இடைநிறுத்தம். “வீடியோ காட்டு” சொல்லுங்கள்.
+replay|Replay|दोबारा|ಮತ್ತೆ|மீண்டும்
+halfSpeed|Half speed|आधी गति|ಅರ್ಧ ವೇಗ|பாதி வேகம்
+videoClosed|Video closed|वीडियो बंद|ವಿಡಿಯೋ ಮುಚ್ಚಿದೆ|வீடியோ மூடியது
+noSpeed|This video has one speed.|इस वीडियो की गति नहीं बदल सकती।|ವೇಗ ಬದಲಿಸಲಾಗದು.|வேகத்தை மாற்ற முடியாது.
+anotherVideo|Another video|दूसरा वीडियो|ಬೇರೆ ವಿಡಿಯೋ|வேறு வீடியோ
+backPart|Previous part|पिछला भाग|ಹಿಂದಿನ ಭಾಗ|முந்தைய பகுதி
 access|Text & voice|अक्षर और आवाज़|ಅಕ್ಷರ ಮತ್ತು ಧ್ವನಿ|எழுத்தும் குரலும்
 textSize|Text size|अक्षर का आकार|ಅಕ್ಷರದ ಗಾತ್ರ|எழுத்தளவு
 regular|Regular|सामान्य|ಸಾಮಾನ್ಯ|இயல்பு

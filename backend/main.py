@@ -59,8 +59,8 @@ async def guard(req: Request, next):
             "X-Request-ID": p.rid.get(),
             "Cache-Control": "no-store",
             "X-Frame-Options": "DENY",
-            "Referrer-Policy": "no-referrer",
-            "Content-Security-Policy": "default-src 'self'; script-src 'self' https://checkout.razorpay.com; frame-src https://*.razorpay.com; connect-src 'self' https://*.razorpay.com; img-src 'self' https://*.razorpay.com https://i.ytimg.com; media-src 'self' blob:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Content-Security-Policy": "default-src 'self'; script-src 'self' https://checkout.razorpay.com https://www.youtube.com; frame-src https://*.razorpay.com https://www.youtube-nocookie.com https://www.youtube.com; connect-src 'self' https://*.razorpay.com; img-src 'self' https://*.razorpay.com https://i.ytimg.com; media-src 'self' blob:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'",
         }
     )
     return r
@@ -144,6 +144,8 @@ async def resources(lang: Lang, q: str = Query(min_length=1, max_length=500)):
                     q=q,
                     part="snippet",
                     type="video",
+                    videoEmbeddable="true",
+                    videoSyndicated="true",
                     relevanceLanguage=lang,
                     safeSearch="strict",
                     maxResults=3,

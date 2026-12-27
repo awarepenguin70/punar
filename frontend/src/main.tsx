@@ -1,3 +1,10 @@
+import {
+  LessonVideo,
+  videoCommand,
+  demonstrations,
+  type VideoHandle,
+} from "./LessonVideo";
+import { flushSync } from "react-dom";
 import { Diagram } from "./Diagram";
 import {
   preference,
@@ -208,7 +215,26 @@ function App({
         : {}),
     });
   }
-  const query = current?.query;
+  const videoRef = useRef<VideoHandle>(null);
+  const videoLesson = plan && current ? plan.steps.indexOf(current) : -1;
+  const videoPart = page === 1 && next >= 0 ? section : 0;
+  const pool = demonstrations[presetIndex]?.[videoLesson];
+  const tutorial = pool?.[videoPart] ?? pool?.[0];
+  const query = current
+    ? [current.query, tasks(current)[videoPart]]
+        .filter(Boolean)
+        .join(" ")
+        .slice(0, 480)
+    : "";
+  const videoIds = Array.from(
+    new Set(
+      [
+        tutorial,
+        ...videos.filter((v) => v.query === query).map((v) => v.video),
+      ].filter(Boolean),
+    ),
+  );
+
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -710,6 +736,14 @@ function App({
         choices: null,
       };
       clear();
+      if (turn && videoCommand(text.toLowerCase(), false) === "play") {
+        flushSync(() => update(nextState));
+        remember(s);
+        transcript(text);
+        history.current.push(page);
+        turn.say(videoRef.current?.execute("play") || t.videoError, "finish");
+        return;
+      }
       update(nextState);
       remember(s);
       transcript(text);
@@ -956,7 +990,9 @@ function App({
           cart: t.askCart,
           lesson: t.askLesson,
           earn: t.askEarn,
-          finish: t.practice,
+          finish:
+            (presetIndex >= 0 || videoIds.length ? t.videoAsk + " " : "") +
+            t.practice,
           confirm: t.confirmAdd,
         } as Record<string, string>
       )[name] || t.askOther
@@ -981,12 +1017,15 @@ function App({
     listenTime: () =>
       waitingRef.current
         ? 120000
-        : proposed.current === "finish"
-          ? 60000
-          : 15000,
+        : videoRef.current?.opened()
+          ? 600000
+          : proposed.current === "finish"
+            ? 60000
+            : 15000,
     greeting,
     display: (message) => explain(message),
     stopped: (reason) => {
+      if (videoRef.current?.opened()) videoRef.current.execute("pause");
       standby(false);
       pendingCart.current = [];
       proposed.current = "";
@@ -1003,13 +1042,52 @@ function App({
         .toLowerCase()
         .replace(/[।.!?,]+$/g, "");
       const last = proposed.current;
+      const control = videoCommand(plain, !!videoRef.current?.opened());
+      if (!plan && control === "play" && !waitingRef.current) {
+        const requested = /needle|embroider|सुई|कढ़ाई|ಸೂಜಿ|ಕಸೂತಿ|ஊசி|தையல்/.test(
+          plain,
+        )
+          ? 0
+          : intent(plain);
+        if (typeof requested === "number") {
+          let response = "";
+          await navigate(words, {
+            signal,
+            forced: hobbies[requested],
+            say: (message, prompt) => {
+              response = message;
+              proposed.current = prompt || "";
+            },
+          });
+          return (lastReply.current = response);
+        }
+        return t.beginChat;
+      }
+      if (plan && control && !waitingRef.current) {
+        if (page !== 1 && page !== 5) flushSync(() => go(1));
+        if (!videoRef.current) return t.videoError;
+        proposed.current = "finish";
+        transcript(words);
+        const answer = videoRef.current.execute(control);
+        if (control === "close")
+          return (lastReply.current =
+            answer +
+            ". " +
+            lessonText(next, section) +
+            " " +
+            nextQuestion("finish"));
+        return answer;
+      }
       if (isWait.test(plain)) {
+        if (videoRef.current?.opened()) videoRef.current.execute("pause");
         standby(true);
         return t.waiting;
       }
       if (waitingRef.current) {
         if (!isResume.test(plain) && !isDone.test(plain)) return t.waiting;
         standby(false);
+        if (!isDone.test(plain) && videoRef.current?.opened())
+          return videoRef.current.execute("play");
         if (!isDone.test(plain)) return lastReply.current || greeting;
       }
       if (
@@ -1385,22 +1463,27 @@ function App({
     );
     return (
       <div key={r.query + r.video} className="row lesson">
-        {r.video && (
-          <img
-            width="105"
-            alt=""
-            src={"https://i.ytimg.com/vi/" + r.video + "/default.jpg"}
-          />
+        {r.video ? (
+          <>
+            <span>{r.title}</span>
+            {!videoIds.includes(r.video) && (
+              <LessonVideo
+                ids={[r.video]}
+                title={r.title}
+                active={chat.active}
+                lang={lang}
+              />
+            )}
+          </>
+        ) : (
+          <a
+            href={
+              "https://www.youtube.com/results?search_query=" + enc(r.query)
+            }
+          >
+            {t.search} · {r.query} ↗
+          </a>
         )}
-        <a
-          href={
-            r.video
-              ? "https://www.youtube.com/watch?v=" + r.video
-              : "https://www.youtube.com/results?search_query=" + enc(r.query)
-          }
-        >
-          {r.video ? r.title : t.search + " · " + r.query} ↗
-        </a>
         <button
           className="light"
           onClick={() =>
@@ -1762,6 +1845,19 @@ function App({
                           />
                         </>
                       )}
+                      <LessonVideo
+                        key={JSON.stringify([
+                          lang,
+                          query,
+                          videoLesson,
+                          videoPart,
+                        ])}
+                        ref={videoRef}
+                        ids={videoIds}
+                        lang={lang}
+                        active={chat.active}
+                        title={current.title}
+                      />
                       <p className="instruction" aria-live="polite">
                         {page === 1 && next >= 0
                           ? instruction
@@ -1815,15 +1911,23 @@ function App({
                     </section>
                     {actions}
                     {kit(plan.steps.indexOf(current))}
-                    {(videos.length
-                      ? videos
-                      : [
+                    {(videoIds.length
+                      ? [
                           {
-                            title: current.query,
+                            title: current.title,
                             query: current.query,
-                            video: "",
+                            video: videoIds[0],
                           },
                         ]
+                      : videos.length
+                        ? videos
+                        : [
+                            {
+                              title: current.query,
+                              query: current.query,
+                              video: "",
+                            },
+                          ]
                     ).map(lesson)}
                     <a
                       href={

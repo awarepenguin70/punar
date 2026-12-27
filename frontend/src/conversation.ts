@@ -92,7 +92,7 @@ export function useConversation(options: Options) {
       if (
         el instanceof Element &&
         el.closest("button,select,input,textarea,summary,a") &&
-        !el.closest("[data-session]")
+        !el.closest("[data-session],[data-video-controls]")
       )
         stop();
     };

@@ -96,6 +96,10 @@ journey|My journey|मेरी यात्रा|ನನ್ನ ಪಯಣ|என
 community|Community|समुदाय|ಸಮುದಾಯ|சமூகம்
 earn|My earnings|मेरी कमाई|ನನ್ನ ಗಳಿಕೆ|என் வருமானம்
 tag|it's never too late to begin again.|नई शुरुआत के लिए कभी देर नहीं होती।|ಮತ್ತೆ ಆರಂಭಿಸಲು ಎಂದೂ ತಡವಿಲ್ಲ.|மீண்டும் தொடங்கத் தாமதமில்லை.
+pathShort|Journey|यात्रा|ಪಯಣ|பயணம்
+kitShort|Add essentials|सामान जोड़ें|ಸೇರಿಸಿ|சேர்
+payShort|Test payment|टेस्ट भुगतान|ಪರೀಕ್ಷಾ ಪಾವತಿ|சோதனை
+retrySave|Save again|फिर सहेजें|ಮತ್ತೆ ಉಳಿಸಿ|மீண்டும் சேமி
 hello|Namaste!|नमस्ते!|ನಮಸ್ಕಾರ!|வணக்கம்!
 welcome|Welcome back!|फिर से स्वागत है!|ಮತ್ತೆ ಸ್ವಾಗತ!|மீண்டும் வரவேற்கிறோம்!
 ask|What would you love to try?|आप क्या आज़माना चाहेंगी?|ಏನು ಪ್ರಯತ್ನಿಸಲು ಇಷ್ಟ?|எதை முயன்று பார்க்க விரும்புகிறீர்கள்?

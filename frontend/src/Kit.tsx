@@ -76,8 +76,17 @@ export function Kit({
       </p>
       <small className="demoLabel">{t.demo}</small>
       {add > 0 && (
-        <button className="wide" onClick={() => save({ ...cart, ...extra })}>
-          {t.addAll} · {rupee(add)}
+        <button
+          className="wide"
+          aria-label={t.addAll + " · " + rupee(add)}
+          onClick={() => save({ ...cart, ...extra })}
+        >
+          <span className="fullLabel">
+            {t.addAll} · {rupee(add)}
+          </span>
+          <span className="shortLabel">
+            {t.kitShort} · {rupee(add)}
+          </span>
         </button>
       )}
       {ids.map((i) => {

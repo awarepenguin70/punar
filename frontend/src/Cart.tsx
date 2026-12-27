@@ -214,9 +214,26 @@ export function CartPage({
                   </button>
                 ) : (
                   <>
-                    <button className="wide" onClick={submit}>
-                      {pending ? t.retryVerify : local ? t.simulate : t.pay} ·{" "}
-                      {rupee(total)}
+                    <button
+                      className="wide"
+                      onClick={submit}
+                      aria-label={
+                        (pending ? t.retryVerify : local ? t.simulate : t.pay) +
+                        " · " +
+                        rupee(total)
+                      }
+                    >
+                      {pending ? (
+                        t.retryVerify
+                      ) : local ? (
+                        t.simulate
+                      ) : (
+                        <>
+                          <span className="fullLabel">{t.pay}</span>
+                          <span className="shortLabel">{t.payShort}</span>
+                        </>
+                      )}{" "}
+                      · {rupee(total)}
                     </button>
                     {!pending && (
                       <button

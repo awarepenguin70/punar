@@ -998,7 +998,9 @@ function App({
       )}
       {heard && !entry && (
         <div className="heard" role="status">
-          <span>“{heard}”</span>
+          <span>
+            <q>{heard}</q>
+          </span>
           {previous && (
             <button className="light" disabled={locked} onClick={undoAction}>
               {t.undo}
@@ -1234,7 +1236,12 @@ function App({
           )}
           {busy && t.wait}
           {error && t.error}
-          {unsaved && <button onClick={() => update({})}>{t.saveErr}</button>}
+          {unsaved && (
+            <div role="alert">
+              {t.saveErr}{" "}
+              <button onClick={() => update({})}>{t.retrySave}</button>
+            </div>
+          )}
           {audio && (
             <div className="row">
               <audio ref={player} src={audio} controls />
@@ -1562,6 +1569,7 @@ function App({
         {nav.map((Icon, i) => (
           <button
             key={i}
+            aria-label={t[names[i]]}
             disabled={locked}
             aria-current={
               page !== 6 && (page > 3 ? 1 : page) === i ? "page" : undefined
@@ -1569,7 +1577,10 @@ function App({
             onClick={() => go(i)}
           >
             <Icon />
-            {t[names[i]]}
+            <span className="fullLabel">{t[names[i]]}</span>
+            <span className="shortLabel">
+              {t[["home", "pathShort", "community", "sell"][i]]}
+            </span>
           </button>
         ))}
       </nav>

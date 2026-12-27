@@ -1,3 +1,4 @@
+import { useConversation } from "./conversation";
 import { quick, destination, destinations, hobbies } from "./commands";
 import { products } from "./Products";
 import { CartPage } from "./Cart";
@@ -108,11 +109,11 @@ function App({
     startTime = useRef(0),
     queue = useRef(Promise.resolve()),
     player = useRef<HTMLAudioElement>(null);
-  const [navListening, hear] = useState(false);
+
   const { plan, hobby, lang, page, done, items, saved } = s,
     t = labels(lang),
     cards = catalog(lang),
-    locked = busy || recording || paying || navListening;
+    locked = busy || recording || paying;
   const next = plan?.steps.findIndex((_, i) => !done.includes(i)) ?? -1;
   const step = plan?.steps[next < 0 ? plan.steps.length - 1 : next];
   const current = page === 5 ? plan?.steps.at(-1) : step;
@@ -494,7 +495,14 @@ function App({
     transcript("");
     window.scrollTo(0, 0);
   }
-  async function navigate(text: string) {
+  async function navigate(
+    text: string,
+    turn?: {
+      signal: AbortSignal;
+      forced: string;
+      say: (message: string, prompt?: string) => void;
+    },
+  ) {
     text = text.trim().slice(0, 240);
     if (!text) return;
     silence();
@@ -510,7 +518,9 @@ function App({
       cart: s.cart,
       supplies: plan?.supplies.map((x) => findItem(x.name)?.id).filter(Boolean),
     });
-    let actions = quick(text);
+    let actions = turn?.forced
+      ? ([{ action: turn.forced }] as ReturnType<typeof quick>)
+      : quick(text);
     if (!actions.length && live) {
       try {
         actions = (await ask("navigate", text, context)).actions;
@@ -518,6 +528,7 @@ function App({
         actions = [];
       }
     }
+    turn?.signal.throwIfAborted();
     if (!actions.length) {
       const fallback = intent(text);
       if (command(text) === "cart" && !/except|without|छोड़/i.test(text))
@@ -526,7 +537,11 @@ function App({
       else if (fallback === "sell") actions = [{ action: "earn" }];
       else if (fallback === "supplies") actions = [{ action: "supplies" }];
     }
-    const feedback = async (message: string) => {
+    const feedback = async (message: string, prompt?: string) => {
+      if (turn) {
+        turn.say(message, prompt);
+        return;
+      }
       explain(message);
       try {
         await listen(message);
@@ -535,8 +550,10 @@ function App({
       }
     };
     const retry = async () => {
-      editCommand(true);
-      write(text);
+      if (!turn) {
+        editCommand(true);
+        write(text);
+      }
       await feedback(t.tryAgain + " " + voiceExample);
     };
     const firstAction = actions[0]?.action;
@@ -545,8 +562,10 @@ function App({
       return;
     }
     if (firstAction === "undo") {
-      if (previous) undoAction();
-      else await retry();
+      if (previous) {
+        undoAction();
+        turn?.say(t.voiceDone);
+      } else await retry();
       return;
     }
     if (firstAction === "close" && (mode || entry)) {
@@ -573,7 +592,11 @@ function App({
         await retry();
         return;
       }
-      if (plan && !confirm(t.replace)) return;
+      if (plan && turn && turn.forced !== firstAction) {
+        turn.say(cards[craft].hobby.name + ". " + t.replace, firstAction);
+        return;
+      }
+      if (plan && !turn && !confirm(t.replace)) return;
       const preset = cards[craft];
       const nextState = {
         profile: text,
@@ -598,8 +621,9 @@ function App({
           ...required(preset.plan, 0)
             .filter((i) => !preset.plan.supplies[i].optional)
             .map((i) => preset.plan.supplies[i].name),
-          preset.plan.steps[0].instruction,
+          ...(!turn ? [preset.plan.steps[0].instruction] : []),
         ].join(". "),
+        "supplies",
       );
       return;
     }
@@ -662,7 +686,7 @@ function App({
       }
       if (action === "all" && plan) {
         const ids =
-          target === 4
+          target === 4 && !turn?.forced
             ? plan.supplies.map((_, i) => i)
             : required(plan, Math.max(0, plan.steps.indexOf(current!)));
         for (const j of ids) {
@@ -728,11 +752,176 @@ function App({
     if (changedCart) bump((v) => v + 1);
     transcript(text);
     window.scrollTo(0, 0);
-    await feedback(message || voiceExample);
+    let prompt = "";
+    if (turn && plan) {
+      const index = plan.steps.findIndex((_, i) => !completed.includes(i));
+      if (target === 6) prompt = "lesson";
+      else if (changedCart && firstAction !== "own") prompt = "cart";
+      else if (index < 0 && target === 1) prompt = "earn";
+      else if (target === 4 || firstAction === "own") {
+        const needed = required(plan, Math.max(0, index)).filter((j) => {
+          const id = findItem(plan.supplies[j].name)?.id;
+          return (
+            !plan.supplies[j].optional && owned[j] === "need" && id && !cart[id]
+          );
+        });
+        message =
+          (firstAction === "own" ? message + ". " : "") +
+          (needed.length
+            ? needed.map((i) => plan.supplies[i].name).join(", ")
+            : t.ready);
+        prompt = needed.length ? "all" : "lesson";
+      } else if (target === 1 || firstAction === "read") {
+        if (completed.length !== done.length && index >= 0)
+          message += ". " + plan.steps[index].instruction;
+        prompt = "finish";
+      } else if (target === 5) prompt = "earn";
+      else if (target === 0) prompt = "lesson";
+      else if (target === 3) message += ". " + plan.business;
+    }
+    await feedback(message || voiceExample, prompt);
   }
-  function navMic() {
-    if (navListening) {
-      stop.current();
+  const proposed = useRef("");
+  const lastReply = useRef("");
+  const nextQuestion = (name: string) => {
+    proposed.current = name;
+    if (hobbies.includes(name)) return "";
+    return (
+      (
+        {
+          supplies: t.askKit,
+          all: t.askAdd,
+          cart: t.askCart,
+          lesson: t.askLesson,
+          earn: t.askEarn,
+          finish: t.askNext,
+        } as Record<string, string>
+      )[name] || t.askOther
+    );
+  };
+  const chat = useConversation({
+    live,
+    lang,
+    greeting:
+      page === 6
+        ? t.cart +
+          ". " +
+          t.total +
+          " " +
+          rupee(sum(s.cart, store.prices)) +
+          ". " +
+          (plan ? t.askLesson : t.askOther)
+        : plan
+          ? plan.project + ". " + t.resumeChat
+          : t.beginChat,
+    display: (message) => explain(message),
+    stopped: (reason) => {
+      proposed.current = "";
+      if (reason) {
+        explain(t[reason]);
+        transcript("");
+        if (reason === "unavailable" || reason === "voiceFailed")
+          editCommand(true);
+      }
+    },
+    respond: async (words, signal) => {
+      const plain = words
+        .trim()
+        .toLowerCase()
+        .replace(/[।.!?,]+$/g, "");
+      const last = proposed.current;
+      proposed.current = "";
+      transcript(words);
+      if (
+        /^(repeat|again|say that again|repeat that|दोबारा|फिर से|दोबारा सुनाओ|ಮತ್ತೆ|மீண்டும்)$/.test(
+          plain,
+        ) &&
+        lastReply.current
+      ) {
+        proposed.current = last;
+        return lastReply.current;
+      }
+      const yes =
+        /^(yes|yes please|please do|sure|ok|okay|go ahead|हाँ|हां|जी|जी हाँ|जी हां|ठीक है|ಹೌದು|ಸರಿ|ஆம்|சரி)$/.test(
+          plain,
+        );
+      const no =
+        /^(no|not now|no thanks|no thank you|skip|नहीं|अभी नहीं|ಬೇಡ|ಇಲ್ಲ|வேண்டாம்|இல்லை)$/.test(
+          plain,
+        );
+      const done =
+        /^(done|finished|i'?m done|i finished|हो गया|पूरा हुआ|ಆಯಿತು|ಮುಗಿದಿದೆ|முடிந்தது)$/.test(
+          plain,
+        );
+      if (no) {
+        lastReply.current = nextQuestion(
+          plan &&
+            (last === "supplies" ||
+              last === "all" ||
+              last === "cart" ||
+              hobbies.includes(last))
+            ? "lesson"
+            : "",
+        );
+        return lastReply.current;
+      }
+      if (yes && (!last || last === "finish"))
+        return last === "finish" ? nextQuestion("finish") : t.askOther;
+      const forced = done && plan ? "complete" : yes ? last : "";
+      if (
+        !forced &&
+        live &&
+        plan &&
+        current &&
+        /^(how (do|can|should)|why |what does |i('m| am) stuck|can you explain|मुझे समझ|कैसे |எப்படி|ಹೇಗೆ)|कैसे कर|समझ नहीं|समझाइए|புரியவில்லை|ಅರ್ಥವಾಗಲಿಲ್ಲ/i.test(
+          plain,
+        )
+      ) {
+        try {
+          const help = await ask(
+            "help",
+            words,
+            [
+              plan.project,
+              current.title,
+              current.instruction,
+              lastReply.current,
+            ]
+              .join(" ")
+              .slice(0, 500),
+          );
+          signal.throwIfAborted();
+          lastReply.current = help.reply + " " + nextQuestion("lesson");
+          return lastReply.current;
+        } catch {
+          signal.throwIfAborted();
+          return current.instruction + " " + nextQuestion("finish");
+        }
+      }
+      let answer = "";
+      await navigate(words, {
+        signal,
+        forced,
+        say: (message, prompt) => {
+          const spokenMessage = message.replace(/।\./g, "।").trim();
+          answer = [
+            spokenMessage && !/[.?!।]$/.test(spokenMessage)
+              ? spokenMessage + "."
+              : spokenMessage,
+            nextQuestion(prompt || ""),
+          ]
+            .filter(Boolean)
+            .join(" ");
+        },
+      });
+      signal.throwIfAborted();
+      lastReply.current = answer || t.askOther;
+      return lastReply.current;
+    },
+  });
+  const navMic = () => {
+    if (chat.active) {
+      chat.stop("ended");
       return;
     }
     silence();
@@ -740,64 +929,30 @@ function App({
     transcript("");
     editCommand(false);
     fail(false);
-    const rejected = () => {
-      hear(false);
-      editCommand(true);
-      explain(t.unavailable);
-    };
-    const finish = (text: string) => {
-      hear(false);
-      if (!text.trim()) {
-        rejected();
-        return;
-      }
-      run(() => navigate(text));
-    };
-    startTime.current = performance.now();
-    if (!live) {
-      try {
-        stop.current = capture(lang, finish, () => hear(false), rejected);
-        hear(true);
-      } catch {
-        rejected();
-      }
-      return;
-    }
-    run(async () => {
-      try {
-        stop.current = await record((blob) => {
-          hear(false);
-          run(async () => {
-            try {
-              const response = await json(
-                "/api/voice/transcribe?lang=" + lang,
-                blob,
-              );
-              await navigate(response.text);
-            } catch {
-              rejected();
-            }
-          });
-        }, true);
-        hear(true);
-      } catch {
-        rejected();
-      }
-    });
-  }
+    lastReply.current = plan ? plan.project + ". " + t.resumeChat : t.beginChat;
+    proposed.current = plan ? "lesson" : "";
+    void chat.start();
+  };
   const navigatorBar = (
     <div className="navVoice">
       <div className="navRow">
         <button
-          className={navListening ? "red" : ""}
+          data-session="true"
+          className={chat.active ? "red" : ""}
           disabled={busy || paying || recording}
-          aria-pressed={navListening}
+          aria-pressed={chat.active}
           onClick={navMic}
         >
-          {navListening ? <Square /> : <Mic />}
-          {navListening ? t.voiceListen : t.voiceNav}
+          {chat.active ? <Square /> : <Mic />}
+          {chat.active ? t.endChat : t.voiceNav}
         </button>
-        {!heard && !entry && <span>{busy ? t.wait : voiceExample}</span>}
+        {chat.active ? (
+          <span role="status" className="chatPhase" data-phase={chat.phase}>
+            {t[chat.phase]}
+          </span>
+        ) : (
+          !heard && !entry && <span>{busy ? t.wait : t.autoChat}</span>
+        )}
         <button
           className="light"
           disabled={locked}
@@ -1062,8 +1217,8 @@ function App({
               <button onClick={silence}>{t.stop}</button>
             </>
           )}
-          {hint && heard && <div>{hint}</div>}
-          {hint && !heard && (
+          {hint && (heard || chat.active) && <div>{hint}</div>}
+          {hint && !heard && !chat.active && (
             <div>
               {hint}
               <button

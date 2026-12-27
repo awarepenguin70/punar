@@ -25,4 +25,5 @@ jobs:
           python backend/tests/voice_browser.py
           python backend/tests/shop_browser.py
           python backend/tests/cart_browser.py
+          python backend/tests/conversation_browser.py
       - run: docker build -t punar .

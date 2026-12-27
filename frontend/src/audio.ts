@@ -1,8 +1,13 @@
-export async function record(onStop: (clip: Blob) => void, auto = false) {
+export async function record(
+  onStop: (clip: Blob) => void,
+  auto = false,
+  shared?: MediaStream,
+) {
   const ctx = new AudioContext({ sampleRate: 16000 });
   try {
     await ctx.resume();
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream =
+      shared ?? (await navigator.mediaDevices.getUserMedia({ audio: true }));
     const source = ctx.createMediaStreamSource(stream);
     const node = ctx.createScriptProcessor(4096, 1, 1);
     const buf = new ArrayBuffer(44 + 480000 * 2),
@@ -13,10 +18,14 @@ export async function record(onStop: (clip: Blob) => void, auto = false) {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
-      stream.getTracks().forEach((t) => t.stop());
+      if (!shared) stream.getTracks().forEach((t) => t.stop());
       source.disconnect();
       node.disconnect();
       ctx.close();
+      if (shared && voiced < 2) {
+        onStop(new Blob());
+        return;
+      }
       const word = (i: number, value: number) => v.setUint32(i, value, true);
       [..."RIFF    WAVEfmt "].forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
       word(4, 36 + 2 * n);
@@ -40,7 +49,7 @@ export async function record(onStop: (clip: Blob) => void, auto = false) {
         voiced++;
         quiet = 0;
       } else quiet++;
-      if (auto && ((voiced >= 2 && quiet >= 5) || (!voiced && n > 128000)))
+      if (auto && ((voiced >= 2 && quiet >= 5) || (voiced < 2 && n > 240000)))
         return stop();
       for (const x of e.inputBuffer.getChannelData(0)) {
         if (n === 480000) return stop();

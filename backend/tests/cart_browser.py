@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     p.set_default_timeout(5000)
     p.on("pageerror", lambda e: print("Error:", e))
     p.add_init_script(
-        """window.SpeechRecognition=class{ start(){setTimeout(()=>{this.onresult({results:[[{transcript:window.command}]]});this.onend()},50)} };window.speechSynthesis.speak=u=>u.onend()"""
+        """window.SpeechRecognition=class{ start(){window.receive=command=>{this.onresult({results:[[{transcript:command}]]});this.onend()}} stop(){window.receive=null} };window.speechSynthesis.speak=u=>u.onend()"""
     )
     p.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
 
@@ -17,8 +17,10 @@ with sync_playwright() as pw:
         p.get_by_role("button", name=name, exact=True).first.click()
 
     def voice(text):
-        p.evaluate("x=>window.command=x", text)
-        click("Voice navigation")
+        if p.get_by_role("button", name="Voice navigation", exact=True).count():
+            click("Voice navigation")
+        p.wait_for_function("()=>typeof window.receive==='function'")
+        p.evaluate("x=>window.receive(x)", text)
 
     def shot(name):
         p.wait_for_timeout(250)

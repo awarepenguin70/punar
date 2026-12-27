@@ -229,8 +229,8 @@ function App({
   const videoIds = Array.from(
     new Set(
       [
-        tutorial,
         ...videos.filter((v) => v.query === query).map((v) => v.video),
+        tutorial,
       ].filter(Boolean),
     ),
   );

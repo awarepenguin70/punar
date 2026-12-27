@@ -1,5 +1,6 @@
 import os, time, secrets, sqlite3, hashlib, wave, io, re
 from collections import Counter
+from pathlib import Path
 from contextlib import closing
 from fastapi import FastAPI, Request, Response, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
@@ -128,9 +129,22 @@ async def message(a: Ask):
     return await p.assistant(a)
 
 
+def youtube_key():
+    # Opt in on the local development server. Read only this setting, never execute the file.
+    if os.getenv("PUNAR_LOCAL_YOUTUBE") == "1":
+        try:
+            for line in Path(".env").read_text().splitlines():
+                name, _, value = line.partition("=")
+                if name.strip() == "YOUTUBE_API_KEY":
+                    return value.strip().strip("'\"")
+        except (OSError, UnicodeError):
+            return ""
+    return os.getenv("YOUTUBE_API_KEY", "")
+
+
 @app.get("/api/resources")
 async def resources(lang: Lang, q: str = Query(min_length=1, max_length=500)):
-    key = os.getenv("YOUTUBE_API_KEY")
+    key = youtube_key()
     if not key:
         return []
     if (lang, q) in cache and cache[lang, q][0] > time.time():
@@ -141,20 +155,51 @@ async def resources(lang: Lang, q: str = Query(min_length=1, max_length=500)):
                 "https://www.googleapis.com/youtube/v3/search",
                 headers={"X-Goog-Api-Key": key},
                 params=dict(
-                    q=q,
+                    q=q[:420]
+                    + " "
+                    + {"en": "English", "hi": "Hindi", "kn": "Kannada", "ta": "Tamil"}[
+                        lang
+                    ],
                     part="snippet",
                     type="video",
                     videoEmbeddable="true",
                     videoSyndicated="true",
                     relevanceLanguage=lang,
                     safeSearch="strict",
-                    maxResults=3,
+                    maxResults=8,
                 ),
             )
-            rows = [
-                Resource(query=q, title=i["snippet"]["title"], video=i["id"]["videoId"])
-                for i in r.json()["items"]
-            ]
+            r.raise_for_status()
+            ids = [v["id"]["videoId"] for v in r.json()["items"]]
+            if not ids:
+                return []
+            details = await client.get(
+                "https://www.googleapis.com/youtube/v3/videos",
+                headers={"X-Goog-Api-Key": key},
+                params={
+                    "part": "snippet",
+                    "id": ",".join(ids),
+                    "fields": "items(id,snippet(title,defaultAudioLanguage,defaultLanguage))",
+                },
+            )
+            details.raise_for_status()
+            snippets = {v["id"]: v["snippet"] for v in details.json()["items"]}
+            ranked = []
+            for video in ids:
+                if video not in snippets:
+                    continue
+                snippet = snippets[video]
+                audio = (
+                    (snippet.get("defaultAudioLanguage") or "").lower().split("-")[0]
+                )
+                if audio and audio != lang:
+                    continue
+                metadata = (snippet.get("defaultLanguage") or "").lower().split("-")[0]
+                rank = 0 if audio == lang else 1 if metadata == lang else 2
+                ranked.append(
+                    (rank, Resource(query=q, title=snippet["title"], video=video))
+                )
+            rows = [row for _, row in sorted(ranked, key=lambda pair: pair[0])[:3]]
             if len(cache) >= 100:
                 cache.clear()
             cache[lang, q] = time.time() + 600, rows

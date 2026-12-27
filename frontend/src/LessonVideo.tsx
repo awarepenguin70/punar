@@ -99,7 +99,7 @@ export const LessonVideo = forwardRef<
   { ids: string[]; lang: Lang; active: boolean; title: string }
 >(({ ids, lang, active, title }, ref) => {
   const t = labels(lang);
-  const [selected, select] = useState(-1);
+  const [id, select] = useState("");
   const [message, show] = useState("");
   const [rate, setRate] = useState(1);
 
@@ -108,7 +108,7 @@ export const LessonVideo = forwardRef<
   const desired = useRef<Command>("play");
   const voice = useRef(active);
   voice.current = active;
-  const id = ids[selected];
+
   const isOpen = !!id;
   const apply = (cmd: Command, p: Player) => {
     if (cmd === "pause") {
@@ -146,14 +146,14 @@ export const LessonVideo = forwardRef<
   function execute(cmd: Command) {
     if (cmd === "close") {
       yt.current?.pauseVideo();
-      select(-1);
+      select("");
       show("");
       return t.videoClosed;
     }
     if (!ids.length) return t.videoError;
     desired.current = cmd;
     if (!isOpen && cmd === "pause") return t.videoPaused;
-    if (!isOpen) select(0);
+    if (!isOpen) select(ids[0]);
     if (cmd !== "pause" && isOpen && active) reveal();
     const reply = yt.current ? apply(cmd, yt.current) : t.videoHint;
     show(reply);
@@ -175,7 +175,7 @@ export const LessonVideo = forwardRef<
       if (disposed) return;
       clearTimeout(timer);
       show(t.videoError);
-      select(-1);
+      select("");
     };
     const timer = setTimeout(failed, 20000);
     youtube()
@@ -279,7 +279,7 @@ export const LessonVideo = forwardRef<
           className="light"
           onClick={() => {
             desired.current = "play";
-            select((selected + 1) % ids.length);
+            select(ids[(ids.indexOf(id || ids[0]) + 1) % ids.length]);
             show(t.videoHint);
           }}
         >

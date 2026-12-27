@@ -1,6 +1,7 @@
 export const langs = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ", ta: "தமிழ்" };
 export type Lang = keyof typeof langs;
 const rows = `endChat|End conversation|बातचीत बंद करें|ಮಾತು ಮುಗಿಸಿ|உரையாடலை முடி
+interrupt|You can speak while I’m talking.|आप बीच में भी बोल सकती हैं।|ನಾನು ಮಾತನಾಡುವಾಗಲೂ ನೀವು ಮಾತನಾಡಬಹುದು.|நான் பேசும்போதும் நீங்கள் பேசலாம்.
 talking|Punar is speaking…|पुनर् बोल रही है…|ಪುನರ್ ಮಾತನಾಡುತ್ತಿದೆ…|புனர் பேசுகிறது…
 thinking|One moment…|एक क्षण…|ಒಂದು ಕ್ಷಣ…|ஒரு நிமிடம்…
 listening|Listening… Say “stop” to finish.|सुन रही हूँ। खत्म करने के लिए “बस” कहें।|ಕೇಳುತ್ತಿದ್ದೇನೆ. ಮುಗಿಸಲು “ಸಾಕು” ಎನ್ನಿ.|கேட்கிறேன். முடிக்க “போதும்” சொல்லுங்கள்.

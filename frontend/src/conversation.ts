@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { capture } from "./voice";
-import { record } from "./audio";
+import { playAndListen } from "./duplex";
 import type { Lang } from "./i18n";
 
 type Phase = "idle" | "listening" | "thinking" | "talking";
@@ -113,7 +113,7 @@ export function useConversation(options: Options) {
     active.current = session;
     const { signal } = session;
     const { live, lang } = latest.current;
-    const player = new Audio();
+    let context: AudioContext | undefined;
     const timeout = setTimeout(
       () => {
         if (active.current === session) stop("ended");
@@ -126,6 +126,9 @@ export function useConversation(options: Options) {
     try {
       setPhase("thinking");
       if (live) {
+        context = new AudioContext({ sampleRate: 16000 });
+        await context.resume();
+        signal.throwIfAborted();
         stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true },
         });
@@ -136,7 +139,8 @@ export function useConversation(options: Options) {
       while (!signal.aborted) {
         latest.current.display(reply);
         setPhase("thinking");
-        if (live) {
+        let words = "";
+        if (stream && context) {
           const response = await api(
             "synthesize",
             { lang, text: reply.slice(0, 2300) },
@@ -144,28 +148,20 @@ export function useConversation(options: Options) {
           );
           const audio = await response.blob();
           signal.throwIfAborted();
-          const url = URL.createObjectURL(audio);
-          try {
-            await operation<void>(
-              signal,
-              (done, fail) => {
-                player.onended = () => done();
-                player.onerror = fail;
-                player.src = url;
-                player.onplaying = () => setPhase("talking");
-                player.play().catch(fail);
-                return () => {
-                  player.onplaying = null;
-                  player.onerror = null;
-                  player.onended = null;
-                  player.pause();
-                  player.removeAttribute("src");
-                };
-              },
-              90000,
-            );
-          } finally {
-            URL.revokeObjectURL(url);
+          const ctx = context,
+            mic = stream;
+          const decoded = await ctx.decodeAudioData(await audio.arrayBuffer());
+          const clip = await operation<Blob>(
+            signal,
+            (done, fail) =>
+              playAndListen(ctx, mic, decoded, setPhase, done, fail),
+            120000,
+          );
+          signal.throwIfAborted();
+          if (clip.size > 44) {
+            setPhase("thinking");
+            const resp = await api("transcribe?lang=" + lang, clip, signal);
+            words = (await resp.json()).text.trim();
           }
         } else {
           setPhase("talking");
@@ -186,41 +182,9 @@ export function useConversation(options: Options) {
             },
             90000,
           );
-        }
-        await wait(330);
-        signal.throwIfAborted();
-        setPhase("listening");
-        let words = "";
-        if (stream) {
-          const mic = stream;
-          mic.getAudioTracks().forEach((track) => (track.enabled = true));
-          const clip = await operation<Blob>(
-            signal,
-            (done, fail) => {
-              let cancel: (() => void) | undefined,
-                closed = false;
-              record(done, true, mic)
-                .then((fn) => {
-                  cancel = fn;
-                  if (closed) fn();
-                })
-                .catch(fail);
-              return () => {
-                closed = true;
-                cancel?.();
-                mic
-                  .getAudioTracks()
-                  .forEach((track) => (track.enabled = false));
-              };
-            },
-            32000,
-          );
-          if (clip.size > 44) {
-            setPhase("thinking");
-            const resp = await api("transcribe?lang=" + lang, clip, signal);
-            words = (await resp.json()).text.trim();
-          }
-        } else {
+          await wait(330);
+          signal.throwIfAborted();
+          setPhase("listening");
           words = await operation<string>(
             signal,
             (done, fail) => {
@@ -260,6 +224,7 @@ export function useConversation(options: Options) {
             : "voiceFailed",
         );
     } finally {
+      void context?.close();
       clearTimeout(timeout);
       release();
     }

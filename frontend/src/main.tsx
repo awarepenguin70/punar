@@ -948,7 +948,7 @@ function App({
         </button>
         {chat.active ? (
           <span role="status" className="chatPhase" data-phase={chat.phase}>
-            {t[chat.phase]}
+            {live && chat.phase === "talking" ? t.interrupt : t[chat.phase]}
           </span>
         ) : (
           !heard && !entry && <span>{busy ? t.wait : t.autoChat}</span>

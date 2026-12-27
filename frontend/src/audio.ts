@@ -1,3 +1,17 @@
+export function wav(buf: ArrayBuffer, n: number) {
+  const v = new DataView(buf);
+  const word = (i: number, value: number) => v.setUint32(i, value, true);
+  [..."RIFF    WAVEfmt "].forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
+  word(4, 36 + 2 * n);
+  word(16, 16);
+  word(20, 65537);
+  word(24, 16000);
+  word(28, 32000);
+  word(32, 1048578);
+  word(36, 0x61746164);
+  word(40, 2 * n);
+  return new Blob([buf.slice(0, 44 + n * 2)], { type: "audio/wav" });
+}
 export async function record(
   onStop: (clip: Blob) => void,
   auto = false,
@@ -26,17 +40,7 @@ export async function record(
         onStop(new Blob());
         return;
       }
-      const word = (i: number, value: number) => v.setUint32(i, value, true);
-      [..."RIFF    WAVEfmt "].forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
-      word(4, 36 + 2 * n);
-      word(16, 16);
-      word(20, 65537);
-      word(24, 16000);
-      word(28, 32000);
-      word(32, 1048578);
-      word(36, 0x61746164);
-      word(40, 2 * n);
-      onStop(new Blob([buf.slice(0, 44 + n * 2)], { type: "audio/wav" }));
+      onStop(wav(buf, n));
     }
     const timer = setTimeout(stop, 30000);
     let voiced = 0,

@@ -135,3 +135,26 @@ def test_market(client):
     assert stranger.get(path).json() == []
     client.delete("/api/state")
     assert buyer.get(path).json() == []
+
+
+def test_navigation_allowlist(client, monkeypatch):
+    import json
+
+    result = {"actions": [{"action": "community", "item": "none", "quantity": 1}]}
+
+    async def mock(route, **kw):
+        assert kw["json"]["response_format"]["type"] == "json_schema"
+        return {"choices": [{"message": {"content": json.dumps(result)}}]}
+
+    monkeypatch.setattr(p, "call", mock)
+    query = dict(
+        task="navigate", question="Where can I see makers?", context="home", lang="en"
+    )
+    assert client.post("/api/assistant/message", json=query).json() == result
+    for bad in [
+        dict(action="pay"),
+        dict(action="add", item="unknown"),
+        dict(action="add", item="thread", quantity=11),
+    ]:
+        result["actions"] = [bad]
+        assert client.post("/api/assistant/message", json=query).status_code == 502

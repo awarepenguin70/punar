@@ -1,4 +1,4 @@
-export async function record(onStop: (clip: Blob) => void) {
+export async function record(onStop: (clip: Blob) => void, auto = false) {
   const ctx = new AudioContext({ sampleRate: 16000 });
   try {
     await ctx.resume();
@@ -30,7 +30,18 @@ export async function record(onStop: (clip: Blob) => void) {
       onStop(new Blob([buf.slice(0, 44 + n * 2)], { type: "audio/wav" }));
     }
     const timer = setTimeout(stop, 30000);
+    let voiced = 0,
+      quiet = 0;
     node.onaudioprocess = (e) => {
+      const samples = e.inputBuffer.getChannelData(0);
+      let energy = 0;
+      for (const v of samples) energy += v * v;
+      if (Math.sqrt(energy / samples.length) > 0.013) {
+        voiced++;
+        quiet = 0;
+      } else quiet++;
+      if (auto && ((voiced >= 2 && quiet >= 5) || (!voiced && n > 128000)))
+        return stop();
       for (const x of e.inputBuffer.getChannelData(0)) {
         if (n === 480000) return stop();
         v.setInt16(44 + 2 * n++, Math.min(1, Math.max(-1, x)) * 32767, true);

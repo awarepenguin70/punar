@@ -75,7 +75,7 @@ export function changed(cart: Cart, id: string, n: number) {
 export function command(x: string) {
   if (/remove|delete|हट|निकाल|ತೆಗೆ|நீக்கு|அகற்று/i.test(x)) return "remove";
   if (/already have|already own|पास है|ನನ್ನ ಬಳಿ|என்னிடம்/i.test(x)) return "own";
-  if (/add|put in|जोड़|डाल|ಸೇರಿಸ|சேர்/i.test(x)) {
+  if (/add|put in|जोड़|जोड़|डाल|ಸೇರಿಸ|சேர்/i.test(x)) {
     if (/all|everything|essential|बाकी|सब|सभी|ಎಲ್ಲ|அனை|எல்லா/i.test(x))
       return "all";
     return "add";

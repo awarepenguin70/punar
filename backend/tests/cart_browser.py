@@ -18,14 +18,25 @@ with sync_playwright() as pw:
 
     def voice(text):
         p.evaluate("x=>window.command=x", text)
-        click("Talk to punar")
-        click("Next")
+        click("Voice navigation")
 
     def shot(name):
         p.wait_for_timeout(250)
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
         p.screenshot(path="screenshots/" + name + ".png")
 
+    voice("Open community")
+    p.locator("#market").wait_for()
+    voice("go back")
+    p.locator(".hero").wait_for()
+    voice("सुई और धागा जोड़कर मेरी काट खोलो।")
+    expect(p.locator(".bill")).to_contain_text("₹178")
+    click("Undo")
+    expect(p.locator(".cartButton")).to_contain_text("(0)")
+    voice("Open my cart")
+    p.locator(".cartHead").wait_for()
+    voice("Close the cart")
+    p.locator(".hero").wait_for()
     voice("I want to learn hand embroidery")
     kit = p.locator(".kit").first
     kit.evaluate("e=>e.scrollIntoView()")

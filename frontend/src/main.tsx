@@ -1,3 +1,5 @@
+import { quick, destination, destinations, hobbies } from "./commands";
+import { products } from "./Products";
 import { CartPage } from "./Cart";
 import { ShoppingCart } from "lucide-react";
 import {
@@ -106,10 +108,11 @@ function App({
     startTime = useRef(0),
     queue = useRef(Promise.resolve()),
     player = useRef<HTMLAudioElement>(null);
+  const [navListening, hear] = useState(false);
   const { plan, hobby, lang, page, done, items, saved } = s,
     t = labels(lang),
     cards = catalog(lang),
-    locked = busy || recording || paying;
+    locked = busy || recording || paying || navListening;
   const next = plan?.steps.findIndex((_, i) => !done.includes(i)) ?? -1;
   const step = plan?.steps[next < 0 ? plan.steps.length - 1 : next];
   const current = page === 5 ? plan?.steps.at(-1) : step;
@@ -133,6 +136,8 @@ function App({
     return () => URL.revokeObjectURL(audio);
   }, [audio]);
   function update(patch: Partial<State>) {
+    remember(null);
+    transcript("");
     const data = { ...s, ...patch };
     set(data);
     queue.current = queue.current.then(async () => {
@@ -162,6 +167,8 @@ function App({
     play("");
   }
   function go(page: number) {
+    if (page !== s.page) history.current.push(s.page);
+    editCommand(false);
     if (page === 6 && s.page !== 6) backPage.current = s.page;
 
     clear();
@@ -471,18 +478,391 @@ function App({
         );
     });
   }
-  const talk = (
-    <button
-      onClick={() => {
+  const [heard, transcript] = useState(""),
+    [entry, editCommand] = useState(false),
+    [draft, write] = useState("");
+  const [previous, remember] = useState<State | null>(null);
+  const history = useRef<number[]>([]);
+  const voiceExample =
+    page === 6 ? t.voiceCart : plan ? t.voiceActive : t.voiceExample;
+  function undoAction() {
+    if (!previous) return;
+    clear();
+    update(previous);
+    remember(null);
+    bump((n) => n + 1);
+    transcript("");
+    window.scrollTo(0, 0);
+  }
+  async function navigate(text: string) {
+    text = text.trim().slice(0, 240);
+    if (!text) return;
+    silence();
+    transcript(text);
+    editCommand(false);
+    write("");
+    fail(false);
+    explain("");
+    const context = JSON.stringify({
+      screen: destinations[page],
+      project: plan?.project?.slice(0, 65),
+      step: current?.title.slice(0, 60),
+      cart: s.cart,
+      supplies: plan?.supplies.map((x) => findItem(x.name)?.id).filter(Boolean),
+    });
+    let actions = quick(text);
+    if (!actions.length && live) {
+      try {
+        actions = (await ask("navigate", text, context)).actions;
+      } catch {
+        actions = [];
+      }
+    }
+    if (!actions.length) {
+      const fallback = intent(text);
+      if (command(text) === "cart" && !/except|without|छोड़/i.test(text))
+        actions = [{ action: "cart" }];
+      else if (fallback === "resume") actions = [{ action: "read" }];
+      else if (fallback === "sell") actions = [{ action: "earn" }];
+      else if (fallback === "supplies") actions = [{ action: "supplies" }];
+    }
+    const feedback = async (message: string) => {
+      explain(message);
+      try {
+        await listen(message);
+      } catch {
+        fail(true);
+      }
+    };
+    const retry = async () => {
+      editCommand(true);
+      write(text);
+      await feedback(t.tryAgain + " " + voiceExample);
+    };
+    const firstAction = actions[0]?.action;
+    if (!actions.length || actions.some((a) => a.action === "unknown")) {
+      await retry();
+      return;
+    }
+    if (firstAction === "undo") {
+      if (previous) undoAction();
+      else await retry();
+      return;
+    }
+    if (firstAction === "close" && (mode || entry)) {
+      clear();
+      return;
+    }
+    if (firstAction === "close" && page === 0 && s.choices) {
+      clear();
+      update({ choices: null });
+      return;
+    }
+    if (firstAction === "close") {
+      const detail =
+        document.querySelector<HTMLDetailsElement>("main details[open]");
+      if (detail) {
+        detail.open = false;
         clear();
-        show("intro");
-        window.scrollTo(0, 0);
-        mic();
-      }}
-    >
-      <Mic />
-      {t.speak}
-    </button>
+        return;
+      }
+    }
+    const craft = hobbies.indexOf(firstAction);
+    if (craft >= 0 && hobby?.name !== cards[craft].hobby.name) {
+      if (actions.length !== 1) {
+        await retry();
+        return;
+      }
+      if (plan && !confirm(t.replace)) return;
+      const preset = cards[craft];
+      const nextState = {
+        profile: text,
+        page: 1,
+        plan: preset.plan,
+        hobby: preset.hobby,
+        done: [],
+        items: preset.plan.supplies.map(() => "need"),
+        description: "",
+        choices: null,
+      };
+      clear();
+      update(nextState);
+      remember(s);
+      transcript(text);
+      history.current.push(page);
+      window.scrollTo(0, 0);
+      await feedback(
+        [
+          t.thanks,
+          preset.hobby.name,
+          ...required(preset.plan, 0)
+            .filter((i) => !preset.plan.supplies[i].optional)
+            .map((i) => preset.plan.supplies[i].name),
+          preset.plan.steps[0].instruction,
+        ].join(". "),
+      );
+      return;
+    }
+    let target = page,
+      cart = { ...s.cart },
+      owned = [...items],
+      completed = [...done],
+      message = "",
+      changedCart = false,
+      back = false;
+    for (const a of actions) {
+      const action = hobbies.includes(a.action) ? "lesson" : a.action;
+      const dest = destination(action);
+      if (dest !== undefined) {
+        if ([1, 4, 5].includes(dest) && !plan) {
+          await retry();
+          return;
+        }
+        target = dest;
+        message =
+          [
+            t.home,
+            step?.title,
+            t.community,
+            t.earn,
+            t.shop,
+            plan?.project,
+            t.cart,
+          ][dest] || t.voiceDone;
+        if (dest === 1 && step) message += ". " + step.instruction;
+        continue;
+      }
+      if (action === "close" || action === "back") {
+        back = true;
+        target = history.current.at(-1) ?? (page === 6 && plan ? 1 : 0);
+        message = [
+          t.home,
+          t.journey,
+          t.community,
+          t.earn,
+          t.shop,
+          t.create,
+          t.cart,
+        ][target];
+        continue;
+      }
+      if (action === "read" || action === "help") {
+        message = current?.instruction || voiceExample;
+        continue;
+      }
+      if (action === "complete" && plan && next >= 0) {
+        completed = Array.from(new Set([...done, next]));
+        target = 1;
+        message =
+          t.done +
+          ". " +
+          (plan.steps.find((_, i) => !completed.includes(i))?.title ||
+            plan.project);
+        continue;
+      }
+      if (action === "all" && plan) {
+        const ids =
+          target === 4
+            ? plan.supplies.map((_, i) => i)
+            : required(plan, Math.max(0, plan.steps.indexOf(current!)));
+        for (const j of ids) {
+          const supply = plan.supplies[j],
+            id = findItem(supply.name)?.id;
+          if (id && !supply.optional && owned[j] === "need" && !cart[id])
+            cart[id] = 1;
+        }
+        changedCart = true;
+        continue;
+      }
+      const product = products.find((p) => p.id === a.item);
+      if (!product || !["own", "add", "remove"].includes(action)) {
+        await retry();
+        return;
+      }
+      const id = product.id,
+        i = plan?.supplies.findIndex((x) => findItem(x.name)?.id === id) ?? -1;
+      if (action === "own" && i >= 0) {
+        owned[i] = "own";
+        cart = changed(cart, id, 0);
+      } else if (action === "remove" && cart[id]) cart = changed(cart, id, 0);
+      else if (
+        action === "add" &&
+        (i < 0 || owned[i] === "need") &&
+        (cart[id] || 0) + (a.quantity || 1) <= 10
+      )
+        cart = changed(cart, id, (cart[id] || 0) + (a.quantity || 1));
+      else {
+        await retry();
+        return;
+      }
+      message =
+        product.name(lang) +
+        " · " +
+        (action === "own" ? t.own : action === "remove" ? t.remove : t.inCart);
+      changedCart = true;
+    }
+    if (changedCart || target === 6) {
+      const lines = products
+        .filter((p) => cart[p.id])
+        .map((p) => p.name(lang) + " × " + cart[p.id]);
+      message = [
+        message,
+        ...lines,
+        t.total + " " + rupee(sum(cart, store.prices)),
+      ]
+        .filter(Boolean)
+        .join(". ");
+    }
+    if (back) history.current.pop();
+    else if (target !== page) history.current.push(page);
+    if (target === 6 && page !== 6) backPage.current = page;
+    clear();
+    update({
+      page: target,
+      cart,
+      items: owned,
+      done: completed,
+      ...(target === 0 ? { choices: null } : {}),
+    });
+    if (changedCart || completed.length !== done.length) remember(s);
+    if (changedCart) bump((v) => v + 1);
+    transcript(text);
+    window.scrollTo(0, 0);
+    await feedback(message || voiceExample);
+  }
+  function navMic() {
+    if (navListening) {
+      stop.current();
+      return;
+    }
+    silence();
+    explain("");
+    transcript("");
+    editCommand(false);
+    fail(false);
+    const rejected = () => {
+      hear(false);
+      editCommand(true);
+      explain(t.unavailable);
+    };
+    const finish = (text: string) => {
+      hear(false);
+      if (!text.trim()) {
+        rejected();
+        return;
+      }
+      run(() => navigate(text));
+    };
+    startTime.current = performance.now();
+    if (!live) {
+      try {
+        stop.current = capture(lang, finish, () => hear(false), rejected);
+        hear(true);
+      } catch {
+        rejected();
+      }
+      return;
+    }
+    run(async () => {
+      try {
+        stop.current = await record((blob) => {
+          hear(false);
+          run(async () => {
+            try {
+              const response = await json(
+                "/api/voice/transcribe?lang=" + lang,
+                blob,
+              );
+              await navigate(response.text);
+            } catch {
+              rejected();
+            }
+          });
+        }, true);
+        hear(true);
+      } catch {
+        rejected();
+      }
+    });
+  }
+  const navigatorBar = (
+    <div className="navVoice">
+      <div className="navRow">
+        <button
+          className={navListening ? "red" : ""}
+          disabled={busy || paying || recording}
+          aria-pressed={navListening}
+          onClick={navMic}
+        >
+          {navListening ? <Square /> : <Mic />}
+          {navListening ? t.voiceListen : t.voiceNav}
+        </button>
+        {!heard && !entry && <span>{busy ? t.wait : voiceExample}</span>}
+        <button
+          className="light"
+          disabled={locked}
+          onClick={() => {
+            silence();
+            write(heard);
+            editCommand(!entry);
+          }}
+          aria-label={t.typeCommand}
+        >
+          <Keyboard />
+          {t.typeCommand}
+        </button>
+      </div>
+      {entry && (
+        <form
+          className="navEntry"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => navigate(draft));
+          }}
+        >
+          <input
+            autoFocus
+            maxLength={240}
+            aria-label={t.typeCommand}
+            value={draft}
+            onChange={(e) => write(e.target.value)}
+            placeholder={voiceExample}
+          />
+          <button disabled={locked || !draft.trim()}>
+            {t.more}
+            <ArrowRight />
+          </button>
+          <button
+            type="button"
+            className="light"
+            onClick={() => editCommand(false)}
+          >
+            {t.close}
+          </button>
+        </form>
+      )}
+      {heard && !entry && (
+        <div className="heard" role="status">
+          <span>“{heard}”</span>
+          {previous && (
+            <button className="light" disabled={locked} onClick={undoAction}>
+              {t.undo}
+            </button>
+          )}
+          <button
+            className="light"
+            disabled={locked}
+            onClick={() => {
+              transcript("");
+              explain("");
+              silence();
+            }}
+          >
+            {t.close}
+          </button>
+        </div>
+      )}
+    </div>
   );
   const guide = (
     <button
@@ -664,6 +1044,7 @@ function App({
           </button>
         </div>
       </header>
+      {navigatorBar}
       <main>
         <div role="status" className="status">
           {speaking && (
@@ -681,7 +1062,8 @@ function App({
               <button onClick={silence}>{t.stop}</button>
             </>
           )}
-          {hint && (
+          {hint && heard && <div>{hint}</div>}
+          {hint && !heard && (
             <div>
               {hint}
               <button
@@ -701,7 +1083,7 @@ function App({
           {audio && (
             <div className="row">
               <audio ref={player} src={audio} controls />
-              <button onClick={() => play("")}>{t.close}</button>
+              {!heard && <button onClick={() => play("")}>{t.close}</button>}
             </div>
           )}
         </div>
@@ -724,14 +1106,13 @@ function App({
                           {t.journey}
                           <ArrowRight />
                         </button>
-                        {talk}
+
                         {read(step!.instruction)}
                       </>
                     ) : (
                       <>
                         <p>{t.intro}</p>
                         <div className="row">
-                          {talk}
                           <button
                             className="light"
                             onClick={() => show("intro")}
@@ -845,7 +1226,7 @@ function App({
                         {plan.supplies.length === 0 && current.needs}
                       </p>
                       {read(current.instruction)}
-                      {talk}
+
                       {live && (
                         <button
                           className="light"
@@ -938,7 +1319,7 @@ function App({
               lang={lang}
               t={t}
               save={(cart) => update({ cart })}
-              talk={talk}
+              talk={null}
               read={read}
               back={() => go(plan ? backPage.current : 0)}
               lock={lock}
@@ -948,6 +1329,8 @@ function App({
               }}
               complete={(r) => {
                 setStore({ ...store, history: [r, ...store.history] });
+                remember(null);
+                transcript("");
                 set({ ...s, cart: {} });
               }}
             />
@@ -1025,7 +1408,9 @@ function App({
           <button
             key={i}
             disabled={locked}
-            aria-current={(page > 3 ? 1 : page) === i ? "page" : undefined}
+            aria-current={
+              page !== 6 && (page > 3 ? 1 : page) === i ? "page" : undefined
+            }
             onClick={() => go(i)}
           >
             <Icon />

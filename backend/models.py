@@ -59,7 +59,7 @@ class Advice(Model):
 
 class Ask(Model):
     lang: Lang
-    task: Literal["discover", "plan", "help", "description"]
+    task: Literal["discover", "plan", "help", "description", "navigate"]
     context: Text
     question: Text
 
@@ -111,3 +111,47 @@ class State(Model):
     )
     description: str = Field(default="", max_length=500)
     page: int = Field(default=0, ge=0, le=6)
+
+
+class VoiceAction(Model):
+    action: Literal[
+        "home",
+        "lesson",
+        "supplies",
+        "create",
+        "earn",
+        "community",
+        "cart",
+        "back",
+        "close",
+        "add",
+        "remove",
+        "own",
+        "all",
+        "complete",
+        "read",
+        "embroidery",
+        "garden",
+        "rangoli",
+        "help",
+        "unknown",
+    ]
+    item: Literal[
+        "cloth",
+        "needle",
+        "thread",
+        "hoop",
+        "scissors",
+        "pot",
+        "soil",
+        "mint",
+        "paper",
+        "pencil",
+        "crayons",
+        "none",
+    ] = "none"
+    quantity: int = Field(default=1, ge=1, le=10, strict=True)
+
+
+class Navigation(Model):
+    actions: list[VoiceAction] = Field(min_length=1, max_length=5)

@@ -45,6 +45,7 @@ with sync_playwright() as pw:
         lambda r: r.fulfill(body=clips[0], content_type="audio/wav"),
     )
     p.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
+    p.get_by_text("Type instead").click()
     p.get_by_text("Talk to punar").click()
     p.get_by_text("Recording · Stop").wait_for()
     p.wait_for_timeout(1050)

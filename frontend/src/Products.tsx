@@ -33,7 +33,7 @@ const packs = [
 ];
 const alias = [
   /fabric|cloth|cotton scrap|कपड़|बुनाई का कपड़ा|ಬಟ್ಟೆ|துணி/i,
-  /needle|सुई|ಸೂಜಿ|ஊசி/i,
+  /needle|सुई|सुइ|सूई|नीडल|ಸೂಜಿ|ஊசி/i,
   /thread|floss|धाग|ದಾರ|நூல்/i,
   /hoop|फ्रेम|चौखट|ಚೌಕಟ್ಟು|வளையம்/i,
   /scissor|snip|कैंची|ಕತ್ತರಿ|கத்தரி/i,
@@ -76,7 +76,7 @@ export function command(x: string) {
   if (/remove|delete|हट|निकाल|ತೆಗೆ|நீக்கு|அகற்று/i.test(x)) return "remove";
   if (
     !/\b(no|not|never|don['’]t|haven['’]t)\b|नहीं/i.test(x) &&
-    /already have|already own|already got|\bi(?: have| own|['’]ve got) (?:a|an|the|my|some)\b|पास है|मेरे पासನನ್ನ ಬಳಿ|என்னிடம்/i.test(
+    /already have|already own|already got|\bi(?: have| own|['’]ve got) (?:a|an|the|my|some)\b|पास है|मेरे पास|ನನ್ನ ಬಳಿ|என்னிடம்/i.test(
       x,
     )
   )

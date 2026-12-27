@@ -17,8 +17,8 @@ with sync_playwright() as pw:
         p.get_by_role("button", name=name, exact=True).first.click()
 
     def voice(text):
-        if p.get_by_role("button", name="Voice navigation", exact=True).count():
-            click("Voice navigation")
+        if p.locator("[data-session][aria-pressed=false]").count():
+            p.locator("[data-session][aria-pressed=false]").click()
         p.wait_for_function("()=>typeof window.receive==='function'")
         p.evaluate("x=>window.receive(x)", text)
 
@@ -32,6 +32,8 @@ with sync_playwright() as pw:
     voice("go back")
     p.locator(".hero").wait_for()
     voice("सुई और धागा जोड़कर मेरी काट खोलो।")
+    expect(p.locator(".status")).to_contain_text("Cart total after adding")
+    voice("yes")
     expect(p.locator(".bill")).to_contain_text("₹178")
     click("Undo")
     expect(p.locator(".cartButton")).to_contain_text("(0)")
@@ -44,10 +46,14 @@ with sync_playwright() as pw:
     kit.evaluate("e=>e.scrollIntoView()")
     shot("products")
     voice("Add everything I need")
+    expect(p.locator(".status")).to_contain_text("Cart total after adding")
+    voice("yes")
     expect(p.locator(".cartButton")).to_contain_text("(3)")
     voice("remove needles")
     expect(p.locator(".cartButton")).to_contain_text("(2)")
     voice("add two needles")
+    expect(p.locator(".status")).to_contain_text("Cart total after adding")
+    voice("yes")
     expect(p.locator(".cartButton")).to_contain_text("(4)")
     voice("show my cart")
     expect(p.locator(".bill")).to_contain_text("₹326")

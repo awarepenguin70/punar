@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         p.get_by_role("button", name=name, exact=True).first.click()
 
     p = open_app()
-    click(p, "Voice navigation")
+    click(p, "Talk to punar")
     p.locator(".kit").first.wait_for()
     assert "Needle" in p.evaluate("window.heard")
     assert "Scissors" not in p.evaluate("window.heard")

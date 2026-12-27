@@ -45,6 +45,7 @@ export function Kit({
   const essential = ids.filter((i) => !plan.supplies[i].optional);
   const missing = essential.filter((i) => items[i] === "need");
   const words = missing
+    .filter((i) => !cart[findItem(plan.supplies[i].name)?.id ?? ""])
     .map((i) => {
       const x = plan.supplies[i];
       const p = findItem(x.name);
@@ -67,14 +68,26 @@ export function Kit({
         </b>
       </div>
       <p>
-        {missing.length ? t.thanks : t.ready}{" "}
+        {!missing.length ? t.ready : words ? t.thanks : t.inBasket}{" "}
         {read(
-          missing.length
-            ? t.thanks + " " + words + ". " + t.total + " " + rupee(add)
-            : t.ready,
+          !missing.length
+            ? t.ready
+            : !words
+              ? t.inBasket
+              : [
+                  t.demo,
+                  words,
+                  t.quoted + " " + rupee(add),
+                  t.afterAdd + " " + rupee(sum({ ...cart, ...extra }, prices)),
+                ].join(". "),
         )}
       </p>
       <small className="demoLabel">{t.demo}</small>
+      {add > 0 && (
+        <small>
+          {t.afterAdd} · {rupee(sum({ ...cart, ...extra }, prices))}
+        </small>
+      )}
       {add > 0 && (
         <button
           className="wide"

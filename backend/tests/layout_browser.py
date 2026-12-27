@@ -17,12 +17,23 @@ with sync_playwright() as pw:
     p.locator("article").first.wait_for()
 
     def check(where):
-        for w in [320, 360, 390, 430, 768, 800, 1024, 1280]:
+        for size in ["2", "1", "0"]:
+            p.locator(".access").evaluate("(el)=>el.open=true")
+            p.locator(".access select").first.select_option(size)
+            p.locator(".access").evaluate("(el)=>el.open=false")
+            measure(where, size)
+
+    def measure(where, size):
+        for w in (
+            [320, 360, 390, 430, 768, 800, 1024, 1280]
+            if size == "0"
+            else [320, 390, 800]
+        ):
             p.set_viewport_size({"width": w, "height": 812})
             errors = p.evaluate(
                 """()=>[...(document.documentElement.scrollWidth>innerWidth?['page']:[]),...Array.from(document.querySelectorAll('button,.navVoice')).filter(x=>x.clientWidth&&(x.scrollWidth>x.clientWidth+1||x.getBoundingClientRect().right>innerWidth+1||x.getBoundingClientRect().left< -1)).map(x=>x.innerText+' '+(x.scrollWidth-x.clientWidth))]"""
             )
-            assert not errors, (lang, where, w, errors)
+            assert not errors, (lang, where, w, size, errors)
 
     for lang in ["en", "hi", "kn", "ta"]:
         p.locator("header select").select_option(lang)

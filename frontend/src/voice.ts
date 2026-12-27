@@ -4,7 +4,7 @@ interface Recognition {
   start(): void;
   stop(): void;
   onresult: (e: { results: { transcript: string }[][] }) => void;
-  onerror: () => void;
+  onerror: (e: { error: string }) => void;
   onend: () => void;
 }
 type Engine = new () => Recognition;
@@ -24,7 +24,9 @@ export function capture(
   const engine = new EngineClass();
   engine.lang = lang + "-IN";
   engine.onresult = (e) => result(e.results[0][0].transcript.slice(0, 240));
-  engine.onerror = error;
+  engine.onerror = (e) => {
+    if (e.error !== "no-speech") error();
+  };
   engine.onend = () => {
     clearTimeout(timer);
     finish();

@@ -53,13 +53,20 @@ export function quick(raw: string): Action[] {
   if (/\b(close|dismiss|exit|cancel)\b|बंद|ಮುಚ್ಚ|மூடு/.test(q))
     return one("close");
   if (/go back|^back\b|वापस|ಹಿಂದೆ|பின் செல்/.test(q)) return one("back");
-  if (/\bhome\b|होम|मुख्य पेज|ಮುಖಪುಟ|முகப்பு/.test(q)) return one("home");
+  if (/\bhome\b|होम|मुख्य पेज|ಮುಖಪುಟ|முகப்பு/.test(q) && command(q) !== "own")
+    return one("home");
   if (/community|marketplace|समुदाय|बाज़ार|ಸಮುದಾಯ|சமூகம்/.test(q))
     return one("community");
   if (/mark.*(done|complete)|finished.*step|पाठ पूरा|ಹಂತ ಪೂರ್ಣ|பாடம் முடி/.test(q))
     return one("complete");
   if (/read.*(step|lesson|instruction)|सुनाओ|पढ़ो|ಓದಿ|படி/.test(q))
     return one("read");
+  if (
+    /how much|what.s the price|what will it cost|कितना खर्च|कीमत|ಎಷ್ಟು ಖರ್ಚು|எவ்வளவு/.test(
+      q,
+    )
+  )
+    return one(/cart|कार्ट|ಕಾರ್ಟ್|கூடை/.test(q) ? "cart" : "supplies");
   const op = command(q);
   const matches = products.filter((p) => p.match(q));
   if (

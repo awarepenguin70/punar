@@ -53,7 +53,7 @@ with sync_playwright() as pw:
       return feed.stream
     }""")
     p.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
-    p.get_by_role("button", name="Voice navigation", exact=True).click()
+    p.locator("[data-session][aria-pressed=false]").click()
     talking = p.locator("[data-phase=talking]")
     for i in range(5):
         talking.wait_for()

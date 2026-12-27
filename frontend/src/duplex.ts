@@ -23,13 +23,29 @@ export function playAndListen(
   ctx: AudioContext,
   stream: MediaStream,
   audio: AudioBuffer,
+  speed: number,
+  quietMs: number,
   phase: (s: "talking" | "listening") => void,
   done: (clip: Blob) => void,
   fail: () => void,
 ) {
   const speaker = ctx.createBufferSource();
   speaker.buffer = audio;
-  const reference = audio.getChannelData(0);
+  speaker.playbackRate.value = speed;
+  // Echo comparison runs on the same timeline as the rate-adjusted output.
+  const original = audio.getChannelData(0);
+  const reference =
+    speed === 1
+      ? original
+      : new Float32Array(Math.floor(original.length / speed));
+  if (speed !== 1)
+    for (let i = 0; i < reference.length; i++) {
+      const k = i * speed,
+        j = Math.floor(k);
+      reference[i] =
+        original[j] +
+        ((original[j + 1] ?? original[j]) - original[j]) * (k - j);
+    }
   const mic = ctx.createMediaStreamSource(stream);
   const processor = ctx.createScriptProcessor(1024, 1, 1);
   const track = stream.getAudioTracks()[0];
@@ -43,7 +59,7 @@ export function playAndListen(
     if (!playing) return;
     playing = false;
     phase("listening");
-    if (!started) timer = window.setTimeout(() => done(new Blob()), 15000);
+    if (!started) timer = window.setTimeout(() => done(new Blob()), quietMs);
   }
   speaker.onended = listen;
   track.onended = fail;

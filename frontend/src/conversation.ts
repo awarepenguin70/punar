@@ -6,6 +6,8 @@ import type { Lang } from "./i18n";
 type Phase = "idle" | "listening" | "thinking" | "talking";
 type Options = {
   live: boolean;
+  speed: number;
+  listenTime: () => number;
   lang: Lang;
   greeting: string;
   respond: (words: string, signal: AbortSignal) => Promise<string>;
@@ -13,7 +15,7 @@ type Options = {
   stopped: (reason: string) => void;
 };
 const exit =
-  /^(?:please )?(?:stop(?: listening| talking| now| the conversation)?|goodbye|bye|end (?:the )?(?:conversation|session|chat)|that's all|बस|रुको|रुक जाओ|बातचीत बंद करो|बात करना बंद करो|अलविदा|ಸಾಕು|ನಿಲ್ಲಿಸಿ|ಮಾತು ನಿಲ್ಲಿಸಿ|போதும்|நிறுத்து|நிறுத்துங்கள்|வணக்கம் முடிக்கவும்)[.।!?\s]*$/i;
+  /^(?:please )?(?:stop(?: listening| talking| now| the conversation)?|turn off (?:the )?(?:mic|microphone)|mute(?: the)? mic|माइक बंद करो|ಮೈಕ್ ಆಫ್|மைக் நிறுத்து|goodbye|bye|end (?:the )?(?:conversation|session|chat)|that's all|बस|रुको|रुक जाओ|बातचीत बंद करो|बात करना बंद करो|अलविदा|ಸಾಕು|ನಿಲ್ಲಿಸಿ|ಮಾತು ನಿಲ್ಲಿಸಿ|போதும்|நிறுத்து|நிறுத்துங்கள்|வணக்கம் முடிக்கவும்)[.।!?\s]*$/i;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function api(path: string, body: Blob | object, signal: AbortSignal) {
   const res = await fetch("/api/voice/" + path, {
@@ -112,7 +114,7 @@ export function useConversation(options: Options) {
     const session = new AbortController();
     active.current = session;
     const { signal } = session;
-    const { live, lang } = latest.current;
+    const { live } = latest.current;
     let context: AudioContext | undefined;
     const timeout = setTimeout(
       () => {
@@ -137,6 +139,7 @@ export function useConversation(options: Options) {
       }
       let reply = latest.current.greeting;
       while (!signal.aborted) {
+        const { lang, speed, listenTime } = latest.current;
         latest.current.display(reply);
         setPhase("thinking");
         let words = "";
@@ -154,8 +157,17 @@ export function useConversation(options: Options) {
           const clip = await operation<Blob>(
             signal,
             (done, fail) =>
-              playAndListen(ctx, mic, decoded, setPhase, done, fail),
-            120000,
+              playAndListen(
+                ctx,
+                mic,
+                decoded,
+                speed,
+                listenTime(),
+                setPhase,
+                done,
+                fail,
+              ),
+            150000 + listenTime(),
           );
           signal.throwIfAborted();
           if (clip.size > 44) {
@@ -170,7 +182,7 @@ export function useConversation(options: Options) {
             (done, fail) => {
               const speech = new SpeechSynthesisUtterance(reply);
               speech.lang = lang + "-IN";
-              speech.rate = 0.92;
+              speech.rate = 0.92 * speed;
               speech.onend = () => done();
               speech.onerror = fail;
               window.speechSynthesis.speak(speech);
@@ -185,26 +197,31 @@ export function useConversation(options: Options) {
           await wait(330);
           signal.throwIfAborted();
           setPhase("listening");
-          words = await operation<string>(
-            signal,
-            (done, fail) => {
-              let transcript = "";
-              const cancel = capture(
-                lang,
-                (x) => {
-                  transcript = x;
-                },
-                () => done(transcript),
-                fail,
-              );
-              return () => {
-                try {
-                  cancel();
-                } catch {}
-              };
-            },
-            32000,
-          );
+          const until = Date.now() + listenTime();
+          do {
+            words = await operation<string>(
+              signal,
+              (done, fail) => {
+                let transcript = "";
+                const cancel = capture(
+                  lang,
+                  (x) => {
+                    transcript = x;
+                  },
+                  () => done(transcript),
+                  fail,
+                );
+                return () => {
+                  try {
+                    cancel();
+                  } catch {}
+                };
+              },
+              32000,
+            );
+            if (words || listenTime() <= 15000) break;
+            await wait(250);
+          } while (Date.now() < until && !signal.aborted);
         }
         signal.throwIfAborted();
         if (!words || exit.test(words.trim())) {

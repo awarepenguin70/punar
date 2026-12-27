@@ -1,3 +1,14 @@
+import { Diagram } from "./Diagram";
+import {
+  preference,
+  preferences,
+  tasks,
+  isWait,
+  isResume,
+  isDiscover,
+  isDone,
+  languageRequest,
+} from "./guidance";
 import { useConversation } from "./conversation";
 import { quick, destination, destinations, hobbies } from "./commands";
 import { products } from "./Products";
@@ -117,6 +128,86 @@ function App({
   const next = plan?.steps.findIndex((_, i) => !done.includes(i)) ?? -1;
   const step = plan?.steps[next < 0 ? plan.steps.length - 1 : next];
   const current = page === 5 ? plan?.steps.at(-1) : step;
+  const [access, setAccess] = useState(preferences);
+  function adjust(patch: Partial<typeof access>) {
+    const options = { ...access, ...patch };
+    setAccess(options);
+    try {
+      localStorage.setItem("punar-access", JSON.stringify(options));
+    } catch {}
+  }
+  useEffect(() => {
+    document.documentElement.dataset.size = String(access.size);
+    if (player.current) player.current.playbackRate = access.speed;
+  }, [access, audio]);
+  const presetIndex = cards.findIndex((c) => c.plan.project === plan?.project);
+  const bookmark = JSON.stringify([
+    presetIndex < 0 ? plan?.project : presetIndex,
+    next,
+  ]);
+  const [part, setPart] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("punar-part") || "null");
+      return saved?.key === bookmark && Number.isInteger(saved.part)
+        ? saved.part
+        : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const parts = tasks(step);
+  const section = Math.max(0, Math.min(part, parts.length - 1));
+  const instruction = parts[section] || step?.instruction || "";
+  const lessonText = (i: number, j = 0) => {
+    const x = plan?.steps[i];
+    if (!x) return t.done;
+    const chunks = tasks(x);
+    return [
+      x.title,
+      chunks.length > 1 ? t.part + " " + (j + 1) + " / " + chunks.length : "",
+      chunks[j] || x.instruction,
+    ]
+      .filter(Boolean)
+      .join(". ");
+  };
+  function savePart(n: number) {
+    setPart(n);
+    try {
+      if (n)
+        localStorage.setItem(
+          "punar-part",
+          JSON.stringify({ key: bookmark, part: n }),
+        );
+      else localStorage.removeItem("punar-part");
+    } catch {}
+  }
+  const lastDone = plan?.steps[done.at(-1) ?? -1];
+  const summary = plan
+    ? [
+        plan.project,
+        lastDone ? t.lastTime + " · " + lastDone.title : "",
+        next >= 0 ? lessonText(next, section) : t.done,
+      ]
+        .filter(Boolean)
+        .join(". ")
+    : "";
+  function advance() {
+    if (!plan || next < 0) return;
+    if (section + 1 < parts.length) savePart(section + 1);
+    else update({ done: [...done, next] });
+    window.scrollTo(0, 0);
+  }
+  function changeLanguage(l: Lang) {
+    const local = cards[presetIndex];
+    clear();
+    update({
+      lang: l,
+      choices: null,
+      ...(local
+        ? { plan: catalog(l)[local.i].plan, hobby: catalog(l)[local.i].hobby }
+        : {}),
+    });
+  }
   const query = current?.query;
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -140,6 +231,13 @@ function App({
     remember(null);
     transcript("");
     const data = { ...s, ...patch };
+    if (
+      (patch.done && patch.done.join() !== done.join()) ||
+      (patch.plan &&
+        patch.lang === undefined &&
+        patch.plan.project !== plan?.project)
+    )
+      savePart(0);
     set(data);
     queue.current = queue.current.then(async () => {
       try {
@@ -196,7 +294,7 @@ function App({
       }
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = lang + "-IN";
-      utter.rate = 0.88;
+      utter.rate = 0.88 * access.speed;
       utter.onend = () => speakingNow(false);
       utter.onerror = () => {
         speakingNow(false);
@@ -446,13 +544,12 @@ function App({
   }
   function choose(h: Hobby, profile = s.profile) {
     if (plan && !confirm(t.replace)) return;
+    suggest(-1);
     run(async () => {
       const preset = cards.find((c) => c.hobby.name === h.name);
       let result: Plan;
       try {
-        result = live
-          ? await ask("plan", h.name, profile || h.why)
-          : preset!.plan;
+        result = preset?.plan ?? (await ask("plan", h.name, profile || h.why));
       } catch (e) {
         if (!preset) throw e;
         result = preset.plan;
@@ -518,9 +615,12 @@ function App({
       cart: s.cart,
       supplies: plan?.supplies.map((x) => findItem(x.name)?.id).filter(Boolean),
     });
-    let actions = turn?.forced
-      ? ([{ action: turn.forced }] as ReturnType<typeof quick>)
-      : quick(text);
+    let actions =
+      turn?.forced === "confirm"
+        ? pendingCart.current
+        : turn?.forced
+          ? ([{ action: turn.forced }] as ReturnType<typeof quick>)
+          : quick(text);
     if (!actions.length && live) {
       try {
         actions = (await ask("navigate", text, context)).actions;
@@ -588,6 +688,7 @@ function App({
     }
     const craft = hobbies.indexOf(firstAction);
     if (craft >= 0 && hobby?.name !== cards[craft].hobby.name) {
+      suggest(-1);
       if (actions.length !== 1) {
         await retry();
         return;
@@ -618,6 +719,7 @@ function App({
         [
           t.thanks,
           preset.hobby.name,
+          ...(craft === 0 ? [t.scrap] : []),
           ...required(preset.plan, 0)
             .filter((i) => !preset.plan.supplies[i].optional)
             .map((i) => preset.plan.supplies[i].name),
@@ -653,7 +755,7 @@ function App({
             plan?.project,
             t.cart,
           ][dest] || t.voiceDone;
-        if (dest === 1 && step) message += ". " + step.instruction;
+        if (dest === 1 && step) message = lessonText(next, section);
         continue;
       }
       if (action === "close" || action === "back") {
@@ -671,7 +773,8 @@ function App({
         continue;
       }
       if (action === "read" || action === "help") {
-        message = current?.instruction || voiceExample;
+        message = plan ? lessonText(next, section) : voiceExample;
+        if (plan) target = 1;
         continue;
       }
       if (action === "complete" && plan && next >= 0) {
@@ -685,10 +788,7 @@ function App({
         continue;
       }
       if (action === "all" && plan) {
-        const ids =
-          target === 4 && !turn?.forced
-            ? plan.supplies.map((_, i) => i)
-            : required(plan, Math.max(0, plan.steps.indexOf(current!)));
+        const ids = required(plan, Math.max(0, next));
         for (const j of ids) {
           const supply = plan.supplies[j],
             id = findItem(supply.name)?.id;
@@ -725,6 +825,28 @@ function App({
         (action === "own" ? t.own : action === "remove" ? t.remove : t.inCart);
       changedCart = true;
     }
+    if (
+      turn &&
+      !turn.forced &&
+      sum(cart, store.prices) > sum(s.cart, store.prices)
+    ) {
+      pendingCart.current = actions;
+      const additions = products
+        .filter((p) => (cart[p.id] || 0) > (s.cart[p.id] || 0))
+        .map((p) => p.name(lang) + " × " + (cart[p.id] - (s.cart[p.id] || 0)));
+      turn.say(
+        [
+          t.demo,
+          ...additions,
+          t.quoted +
+            " " +
+            rupee(sum(cart, store.prices) - sum(s.cart, store.prices)),
+          t.afterAdd + " " + rupee(sum(cart, store.prices)),
+        ].join(". "),
+        "confirm",
+      );
+      return;
+    }
     if (changedCart || target === 6) {
       const lines = products
         .filter((p) => cart[p.id])
@@ -755,25 +877,56 @@ function App({
     let prompt = "";
     if (turn && plan) {
       const index = plan.steps.findIndex((_, i) => !completed.includes(i));
-      if (target === 6) prompt = "lesson";
-      else if (changedCart && firstAction !== "own") prompt = "cart";
+      if (target === 6) {
+        message +=
+          ". " + (store.mode === "local" ? t.localCheckout : t.testMode);
+        prompt = "lesson";
+      } else if (changedCart && firstAction !== "own") prompt = "cart";
       else if (index < 0 && target === 1) prompt = "earn";
       else if (target === 4 || firstAction === "own") {
-        const needed = required(plan, Math.max(0, index)).filter((j) => {
+        const ids = required(plan, Math.max(0, index));
+        const needed = ids.filter((j) => {
           const id = findItem(plan.supplies[j].name)?.id;
           return (
             !plan.supplies[j].optional && owned[j] === "need" && id && !cart[id]
           );
         });
-        message =
-          (firstAction === "own" ? message + ". " : "") +
-          (needed.length
-            ? needed.map((i) => plan.supplies[i].name).join(", ")
-            : t.ready);
+        const extra: Cart = {};
+        const lines = needed.map((j) => {
+          const p = findItem(plan.supplies[j].name)!;
+          extra[p.id] = 1;
+          return p.name(lang) + " " + rupee(store.prices[p.id]);
+        });
+        const unresolved = ids.filter(
+          (j) => !plan.supplies[j].optional && owned[j] === "need",
+        );
+        const unavailable = unresolved
+          .filter((j) => !findItem(plan.supplies[j].name))
+          .map((j) => plan.supplies[j].name + " " + t.noStock);
+        message = [
+          firstAction === "own" ? message : "",
+          ...unavailable,
+          ...(needed.length
+            ? [
+                t.demo,
+                ...lines,
+                t.quoted + " " + rupee(sum(extra, store.prices)),
+                t.afterAdd +
+                  " " +
+                  rupee(sum({ ...cart, ...extra }, store.prices)),
+              ]
+            : unresolved.length === 0
+              ? [t.ready]
+              : unresolved.length > unavailable.length
+                ? [t.inBasket]
+                : []),
+        ]
+          .filter(Boolean)
+          .join(". ");
         prompt = needed.length ? "all" : "lesson";
       } else if (target === 1 || firstAction === "read") {
         if (completed.length !== done.length && index >= 0)
-          message += ". " + plan.steps[index].instruction;
+          message = t.done + ". " + lessonText(index);
         prompt = "finish";
       } else if (target === 5) prompt = "earn";
       else if (target === 0) prompt = "lesson";
@@ -781,6 +934,15 @@ function App({
     }
     await feedback(message || voiceExample, prompt);
   }
+  const pendingCart = useRef<ReturnType<typeof quick>>([]);
+  const [waiting, setWaiting] = useState(false);
+  const waitingRef = useRef(false);
+  function standby(value: boolean) {
+    waitingRef.current = value;
+    setWaiting(value);
+  }
+  const discovery = useRef(0);
+  const [suggestion, suggest] = useState(-1);
   const proposed = useRef("");
   const lastReply = useRef("");
   const nextQuestion = (name: string) => {
@@ -794,28 +956,39 @@ function App({
           cart: t.askCart,
           lesson: t.askLesson,
           earn: t.askEarn,
-          finish: t.askNext,
+          finish: t.practice,
+          confirm: t.confirmAdd,
         } as Record<string, string>
       )[name] || t.askOther
     );
   };
+  const greeting =
+    page === 6
+      ? t.cart +
+        ". " +
+        t.total +
+        " " +
+        rupee(sum(s.cart, store.prices)) +
+        ". " +
+        (plan ? t.askLesson : t.askOther)
+      : plan
+        ? summary + ". " + (next >= 0 ? t.resumeChat : t.askEarn)
+        : t.hello + " " + t.startVoice + " " + t.ease;
   const chat = useConversation({
     live,
     lang,
-    greeting:
-      page === 6
-        ? t.cart +
-          ". " +
-          t.total +
-          " " +
-          rupee(sum(s.cart, store.prices)) +
-          ". " +
-          (plan ? t.askLesson : t.askOther)
-        : plan
-          ? plan.project + ". " + t.resumeChat
-          : t.beginChat,
+    speed: access.speed,
+    listenTime: () =>
+      waitingRef.current
+        ? 120000
+        : proposed.current === "finish"
+          ? 60000
+          : 15000,
+    greeting,
     display: (message) => explain(message),
     stopped: (reason) => {
+      standby(false);
+      pendingCart.current = [];
       proposed.current = "";
       if (reason) {
         explain(t[reason]);
@@ -830,10 +1003,85 @@ function App({
         .toLowerCase()
         .replace(/[।.!?,]+$/g, "");
       const last = proposed.current;
+      if (isWait.test(plain)) {
+        standby(true);
+        return t.waiting;
+      }
+      if (waitingRef.current) {
+        if (!isResume.test(plain) && !isDone.test(plain)) return t.waiting;
+        standby(false);
+        if (!isDone.test(plain)) return lastReply.current || greeting;
+      }
+      if (
+        /^(previous part|go back one part|पिछला भाग|ಹಿಂದಿನ ಭಾಗ|முந்தைய பகுதி)$/.test(
+          plain,
+        ) &&
+        plan &&
+        next >= 0
+      ) {
+        const prev = Math.max(0, section - 1);
+        savePart(prev);
+        if (page !== 1) go(1);
+        return (lastReply.current =
+          lessonText(next, prev) + " " + nextQuestion("finish"));
+      }
+      const pref = preference(plain);
+      if (pref) {
+        adjust(pref);
+        const label = pref.speed
+          ? t.speed +
+            " " +
+            (pref.speed < 1 ? t.slow : pref.speed === 1 ? t.regular : t.fast)
+          : t.textSize + " " + [t.regular, t.large, t.largest][pref.size!];
+        return label + ". " + (lastReply.current || greeting);
+      }
+      const language = languageRequest(plain);
+      if (language) {
+        changeLanguage(language);
+        const tr = labels(language);
+        proposed.current = plan ? "lesson" : "";
+        return (lastReply.current = plan ? tr.resumeChat : tr.startVoice);
+      }
+      if (isDiscover.test(plain)) {
+        if (page !== 0 || s.choices) {
+          clear();
+          update({ page: 0, choices: null });
+        }
+        proposed.current = "time";
+        suggest(-1);
+        return (lastReply.current = t.pickTime);
+      }
+      if (
+        (last === "time" &&
+          /[0-9]+|ten|twenty|fifteen|दस|बीस|पंद्रह|ಹತ್ತು|ಇಪ್ಪತ್ತು|பத்து|இருபது/.test(
+            plain,
+          )) ||
+        /^(another|something else|दूसरा|ಬೇರೆ|வேறு)$/.test(plain)
+      ) {
+        const i =
+          last === "time"
+            ? Number(plain.match(/[0-9]+/)?.[0]) >= 20 ||
+              /twenty|बीस|ಇಪ್ಪತ್ತು|இருபது/.test(plain)
+              ? 0
+              : 1
+            : (discovery.current + 1) % cards.length;
+        discovery.current = i;
+        suggest(i);
+        proposed.current = "suggestion";
+        const c = cards[i].hobby;
+        return (lastReply.current = [c.name, c.why, c.time, t.tryThis].join(
+          ". ",
+        ));
+      }
+      if (plan && isResume.test(plain)) {
+        go(1);
+        return (lastReply.current =
+          summary + ". " + nextQuestion(next < 0 ? "earn" : "finish"));
+      }
       proposed.current = "";
       transcript(words);
       if (
-        /^(repeat|again|say that again|repeat that|दोबारा|फिर से|दोबारा सुनाओ|ಮತ್ತೆ|மீண்டும்)$/.test(
+        /^(repeat|again|say that again|repeat that|show me again|explain again|read that again|दोबारा|फिर से|दोबारा सुनाओ|ಮತ್ತೆ|மீண்டும்)$/.test(
           plain,
         ) &&
         lastReply.current
@@ -849,15 +1097,34 @@ function App({
         /^(no|not now|no thanks|no thank you|skip|नहीं|अभी नहीं|ಬೇಡ|ಇಲ್ಲ|வேண்டாம்|இல்லை)$/.test(
           plain,
         );
-      const done =
-        /^(done|finished|i'?m done|i finished|हो गया|पूरा हुआ|ಆಯಿತು|ಮುಗಿದಿದೆ|முடிந்தது)$/.test(
-          plain,
-        );
+      const finished =
+        isDone.test(plain) &&
+        plan &&
+        next >= 0 &&
+        (last === "finish" || (page === 1 && last === "lesson"));
+      if (isDone.test(plain) && !finished && plan) {
+        if (next < 0)
+          return (lastReply.current = t.done + ". " + nextQuestion("earn"));
+        go(1);
+        return (lastReply.current =
+          lessonText(next, section) + " " + nextQuestion("finish"));
+      }
+      if (finished && plan && next >= 0 && section + 1 < parts.length) {
+        if (page !== 1) go(1);
+        savePart(section + 1);
+        window.scrollTo(0, 0);
+        return (lastReply.current =
+          lessonText(next, section + 1) + ". " + nextQuestion("finish"));
+      }
+      if (yes && last === "suggestion")
+        words = cards[discovery.current].hobby.name;
+      if (last === "suggestion") suggest(-1);
       if (no) {
         lastReply.current = nextQuestion(
           plan &&
             (last === "supplies" ||
               last === "all" ||
+              last === "confirm" ||
               last === "cart" ||
               hobbies.includes(last))
             ? "lesson"
@@ -866,8 +1133,18 @@ function App({
         return lastReply.current;
       }
       if (yes && (!last || last === "finish"))
-        return last === "finish" ? nextQuestion("finish") : t.askOther;
-      const forced = done && plan ? "complete" : yes ? last : "";
+        return last === "finish"
+          ? (lastReply.current =
+              lessonText(next, section) + " " + nextQuestion("finish"))
+          : t.askOther;
+      const forced =
+        finished && plan
+          ? "complete"
+          : yes && last === "suggestion" && !plan
+            ? hobbies[discovery.current]
+            : yes && last !== "suggestion" && last !== "time"
+              ? last
+              : "";
       if (
         !forced &&
         live &&
@@ -881,12 +1158,7 @@ function App({
           const help = await ask(
             "help",
             words,
-            [
-              plan.project,
-              current.title,
-              current.instruction,
-              lastReply.current,
-            ]
+            [plan.project, current.title, instruction, lastReply.current]
               .join(" ")
               .slice(0, 500),
           );
@@ -895,7 +1167,8 @@ function App({
           return lastReply.current;
         } catch {
           signal.throwIfAborted();
-          return current.instruction + " " + nextQuestion("finish");
+          return (lastReply.current =
+            instruction + " " + nextQuestion("finish"));
         }
       }
       let answer = "";
@@ -929,43 +1202,59 @@ function App({
     transcript("");
     editCommand(false);
     fail(false);
-    lastReply.current = plan ? plan.project + ". " + t.resumeChat : t.beginChat;
-    proposed.current = plan ? "lesson" : "";
+    lastReply.current = greeting;
+    proposed.current = plan ? (next < 0 && page !== 6 ? "earn" : "lesson") : "";
     void chat.start();
   };
+  const welcomeScreen =
+    (page === 0 || (page === 1 && !plan)) &&
+    !mode &&
+    !s.choices &&
+    !chat.active &&
+    !entry &&
+    !heard;
   const navigatorBar = (
-    <div className="navVoice">
+    <div className="navVoice" data-active={chat.active}>
       <div className="navRow">
         <button
           data-session="true"
+          aria-label={
+            chat.active ? t.endChat : welcomeScreen ? t.speak : t.voiceNav
+          }
           className={chat.active ? "red" : ""}
           disabled={busy || paying || recording}
           aria-pressed={chat.active}
           onClick={navMic}
         >
           {chat.active ? <Square /> : <Mic />}
-          {chat.active ? t.endChat : t.voiceNav}
+          {chat.active ? t.endChat : welcomeScreen ? t.speak : t.voiceNav}
         </button>
         {chat.active ? (
           <span role="status" className="chatPhase" data-phase={chat.phase}>
-            {live && chat.phase === "talking" ? t.interrupt : t[chat.phase]}
+            {waiting && chat.phase === "listening"
+              ? t.waiting
+              : live && chat.phase === "talking"
+                ? t.interrupt
+                : t[chat.phase]}
           </span>
         ) : (
           !heard && !entry && <span>{busy ? t.wait : t.autoChat}</span>
         )}
-        <button
-          className="light"
-          disabled={locked}
-          onClick={() => {
-            silence();
-            write(heard);
-            editCommand(!entry);
-          }}
-          aria-label={t.typeCommand}
-        >
-          <Keyboard />
-          {t.typeCommand}
-        </button>
+        {!welcomeScreen && (
+          <button
+            className="light"
+            disabled={locked}
+            onClick={() => {
+              silence();
+              write(heard);
+              editCommand(!entry);
+            }}
+            aria-label={t.typeCommand}
+          >
+            <Keyboard />
+            {t.typeCommand}
+          </button>
+        )}
       </div>
       {entry && (
         <form
@@ -1167,21 +1456,7 @@ function App({
               disabled={locked}
               value={lang}
               onChange={(e) => {
-                const l = e.target.value as Lang;
-                const local = cards.find(
-                  (c) => c.plan.project === plan?.project,
-                );
-                clear();
-                update({
-                  lang: l,
-                  choices: null,
-                  ...(local
-                    ? {
-                        plan: catalog(l)[local.i].plan,
-                        hobby: catalog(l)[local.i].hobby,
-                      }
-                    : {}),
-                });
+                changeLanguage(e.target.value as Lang);
               }}
             >
               {Object.entries(langs).map(([k, v]) => (
@@ -1201,7 +1476,39 @@ function App({
           </button>
         </div>
       </header>
-      {navigatorBar}
+      {!welcomeScreen && navigatorBar}
+      <details className="access">
+        <summary>{t.access}</summary>
+        <div className="accessOptions">
+          <label>
+            {t.textSize}
+            <select
+              value={access.size}
+              onChange={(e) => adjust({ size: Number(e.target.value) })}
+            >
+              {[t.regular, t.large, t.largest].map((label, i) => (
+                <option key={i} value={i}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t.speed}
+            <select
+              value={access.speed}
+              onChange={(e) => adjust({ speed: Number(e.target.value) })}
+            >
+              {[0.85, 1, 1.12].map((speed, i) => (
+                <option key={i} value={speed}>
+                  {[t.slow, t.regular, t.fast][i]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>{t.ease}</p>
+        </div>
+      </details>
       <main>
         <div role="status" className="status">
           {speaking && (
@@ -1258,22 +1565,54 @@ function App({
                   <div>
                     <strong>{plan ? t.welcome : t.hello}</strong>
                     <h1>{plan ? plan.project : t.ask}</h1>
+                    {welcomeScreen && navigatorBar}
                     {plan ? (
                       <>
                         {progress}
+                        {lastDone && (
+                          <small>
+                            {t.lastTime} · {lastDone.title}
+                          </small>
+                        )}
                         <p>
                           {next < 0 ? t.done : t.next + " · " + step?.title}
                         </p>
                         <button onClick={() => go(1)}>
-                          {t.journey}
+                          {next < 0 ? t.journey : t.continue}
                           <ArrowRight />
                         </button>
 
-                        {read(step!.instruction)}
+                        {next >= 0 && (
+                          <small>
+                            {step?.minutes} {t.min} · {t.part} {section + 1}/
+                            {parts.length}
+                          </small>
+                        )}
+                        <button
+                          className="light"
+                          onClick={() => run(() => listen(summary))}
+                        >
+                          <Volume2 />
+                          {t.recap}
+                        </button>
                       </>
                     ) : (
                       <>
-                        <p>{t.intro}</p>
+                        {suggestion < 0 && <p>{t.startVoice}</p>}
+                        {suggestion >= 0 && (
+                          <div className="suggestion">
+                            <h2>{cards[suggestion].hobby.name}</h2>
+                            <p>
+                              {cards[suggestion].hobby.why} ·{" "}
+                              {cards[suggestion].hobby.time}
+                            </p>
+                            <button
+                              onClick={() => choose(cards[suggestion].hobby)}
+                            >
+                              {t.start}
+                            </button>
+                          </div>
+                        )}
                         <div className="row">
                           <button
                             className="light"
@@ -1285,7 +1624,12 @@ function App({
                         </div>
                       </>
                     )}
-                    {guide}
+                    {!plan && (
+                      <details className="moreHelp">
+                        <summary>{t.helpMe}</summary>
+                        {guide}
+                      </details>
+                    )}
                     {!live && (
                       <small>{EngineClass ? t.browser : t.unavailable}</small>
                     )}
@@ -1300,10 +1644,32 @@ function App({
                 </section>
               )}
               {plan && actions}
+              {!plan && !mode && !s.choices && !chat.active && (
+                <div className="pathChoices">
+                  <button onClick={() => show("intro")}>
+                    <Flower2 />
+                    {t.discover}
+                  </button>
+                  <button
+                    onClick={() =>
+                      document.getElementById("craftList")?.focus()
+                    }
+                  >
+                    <BookOpen />
+                    {t.learn}
+                  </button>
+                  <button onClick={() => go(3)}>
+                    <ShoppingBag />
+                    {t.store}
+                  </button>
+                </div>
+              )}
               {!mode && (
                 <>
                   <div className="row spread">
-                    <h2>{t.explore}</h2>
+                    <h2 id="craftList" tabIndex={-1}>
+                      {t.explore}
+                    </h2>
                     {s.choices && (
                       <button
                         className="light"
@@ -1368,26 +1734,65 @@ function App({
               <small>{hobby?.name}</small>
               <h1>{plan.project}</h1>
               {progress}
-              {actions}
+              {page === 4 && actions}
               {page === 4 ? (
                 <>
-                  {kit(-1)}
+                  {kit(Math.max(0, next))}
                   <button onClick={() => go(1)}>{t.continue}</button>
                 </>
               ) : (
                 current && (
                   <>
-                    <section className="mint">
+                    <section className="mint guidedLesson">
                       <strong>
                         {page === 5 ? t.create : next < 0 ? t.done : t.next}
                       </strong>
                       <h2>{current.title}</h2>
-                      <p>{current.instruction}</p>
+                      {page === 1 && next >= 0 && (
+                        <>
+                          <small>
+                            {t.part} {section + 1} / {parts.length} ·{" "}
+                            {current.minutes} {t.min}
+                          </small>
+                          <Diagram
+                            craft={presetIndex}
+                            lesson={next}
+                            part={section}
+                            title={instruction}
+                          />
+                        </>
+                      )}
+                      <p className="instruction" aria-live="polite">
+                        {page === 1 && next >= 0
+                          ? instruction
+                          : current.instruction}
+                      </p>
+                      {page === 1 && next >= 0 && (
+                        <div className="row">
+                          <button onClick={advance}>
+                            {t.finishedPart} <ArrowRight />
+                          </button>
+                          {section > 0 && (
+                            <button
+                              className="light"
+                              onClick={() => savePart(section - 1)}
+                            >
+                              {t.backPart}
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <p>
-                        {current.minutes} {t.min}{" "}
+                        {(page !== 1 || next < 0) &&
+                          current.minutes + " " + t.min}
                         {plan.supplies.length === 0 && current.needs}
                       </p>
-                      {read(current.instruction)}
+                      {read(
+                        page === 1 && next >= 0
+                          ? instruction
+                          : current.instruction,
+                      )}
+                      {page === 1 && next >= 0 && <small>{t.practice}</small>}
 
                       {live && (
                         <button
@@ -1408,6 +1813,7 @@ function App({
                         </button>
                       )}
                     </section>
+                    {actions}
                     {kit(plan.steps.indexOf(current))}
                     {(videos.length
                       ? videos
@@ -1556,6 +1962,10 @@ function App({
                   run(async () => {
                     await queue.current;
                     await request("/api/state", undefined, "DELETE");
+                    savePart(0);
+                    try {
+                      localStorage.removeItem("punar-access");
+                    } catch {}
                     location.reload();
                   });
               }}

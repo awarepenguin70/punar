@@ -854,3 +854,167 @@ mark {
     display: inline;
   }
 }
+.access {
+  width: 92%;
+  max-width: 1120px;
+  margin: 0 auto;
+  color: var(--green);
+}
+.access summary {
+  width: fit-content;
+  min-height: 44px;
+}
+.accessOptions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--paper);
+  padding: 16px;
+  border-radius: 18px;
+}
+.accessOptions p {
+  margin: 0;
+}
+.access + main {
+  padding-top: 4px;
+}
+.suggestion {
+  background: var(--paper);
+  border-radius: 18px;
+  padding: 16px;
+}
+.diagram {
+  display: block;
+  width: min(100%, 420px);
+  margin: 12px auto;
+}
+.instruction {
+  font-size: 1.24em;
+  font-weight: 550;
+  line-height: 1.45;
+}
+.guidedLesson {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.guidedLesson p:empty {
+  display: none;
+}
+.guidedLesson small {
+  margin: 0;
+}
+.guidedLesson + .actions {
+  max-width: 760px;
+  margin-inline: auto;
+}
+:root[data-size="1"] {
+  font-size: 21px;
+}
+:root[data-size="2"] {
+  font-size: 24px;
+}
+:root:is([data-size="1"], [data-size="2"])
+  :is(small, .navRow span, .heard span) {
+  font-size: 0.94rem;
+}
+:root:is([data-size="1"], [data-size="2"]) .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+:root:is([data-size="1"], [data-size="2"]) .navRow {
+  flex-wrap: wrap;
+}
+:root:is([data-size="1"], [data-size="2"]) .navRow span {
+  flex-basis: 100%;
+  order: 3;
+}
+:root:is([data-size="1"], [data-size="2"]) .actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:root:is([data-size="1"], [data-size="2"]) .navVoice {
+  position: relative;
+}
+@media (min-width: 491px) {
+  :root:is([data-size="1"], [data-size="2"])
+    button:not(.logo):not(nav button):not(.cartButton) {
+    font-size: min(1rem, 20px);
+  }
+}
+@media (max-width: 490px) {
+  .navVoice[data-active="true"] .navRow > button.light {
+    display: none;
+  }
+  .guidedLesson {
+    padding: 15px;
+  }
+  .navVoice[data-active="true"] .heard {
+    max-height: 66px;
+  }
+}
+.hero .navVoice {
+  position: static;
+  padding: 8px 0;
+  box-shadow: none;
+  background: none;
+  max-height: none;
+  overflow: visible;
+}
+.hero .navRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.hero .navRow > button:first-child {
+  justify-self: start;
+  padding: 15px 24px;
+  font-size: 1.16rem;
+}
+.hero .navRow > span {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.hero .navRow > button:first-child svg {
+  flex: none;
+}
+.hero .navRow > button:first-child:focus-visible {
+  outline-offset: 2px;
+}
+.hero .row button:first-child {
+  padding: 8px 0;
+}
+.moreHelp {
+  margin: 4px 0;
+}
+.pathChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.pathChoices button {
+  background: var(--paper);
+  color: var(--green);
+  min-height: 60px;
+  box-shadow: 0 4px 14px hsl(38 40% 26% / 0.06);
+}
+#craftList {
+  scroll-margin-top: 11rem;
+}
+@media (max-width: 780px) {
+  .pathChoices {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .pathChoices button {
+    justify-content: start;
+    padding-left: 18px;
+    min-height: 52px;
+  }
+  .hero .navRow > button:first-child {
+    justify-self: stretch;
+    font-size: clamp(17px, 5vw, 21px);
+    padding-inline: 10px;
+  }
+  .hero .navRow > span {
+    font-size: 1rem;
+  }
+}

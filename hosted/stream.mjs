@@ -63,7 +63,7 @@ async function streamVoice(req, env, url, owner) {
           encoding: "linear16",
           sample_rate: "16000",
           endpointing: "vad",
-          silence_duration_ms: "850",
+          silence_duration_ms: "1100",
           min_speech_duration_ms: "220",
           prefix_padding_ms: "300",
           threshold: "0.4",
@@ -134,6 +134,7 @@ async function streamVoice(req, env, url, owner) {
       send("config", {
         language_code: locale(lang),
         speaker,
+        pace: 0.88,
         speech_sample_rate: 16000,
         output_audio_codec: "linear16",
         min_buffer_size: 40,

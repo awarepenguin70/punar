@@ -51,6 +51,7 @@ src = (
         for k, v in data.items()
     )
     + (p / "stream.mjs").read_text()
+    + (p / "welcome.mjs").read_text()
     + (p / "api.mjs").read_text()
 )
 assert not any(

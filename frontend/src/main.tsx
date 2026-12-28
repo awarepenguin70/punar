@@ -1,3 +1,4 @@
+import { welcome, accepts, declines } from "./welcome";
 import personas from "./personas.json";
 import { practice, localResponse, recorded } from "./practice";
 import { localCommand } from "./i18n";
@@ -1057,10 +1058,54 @@ function App({
     waitingRef.current = value;
     setWaiting(value);
   }
+  const guideVoice = welcome(lang);
+  type Offer = { hobby: Hobby; plan?: Plan; profile: string };
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const previewProject = (offer: Offer, description: string) => {
+    setOffer(offer);
+    proposed.current = "preview";
+    return (lastReply.current = description + " " + guideVoice.start);
+  };
+  async function startOffer(candidate: Offer, signal: AbortSignal) {
+    const { hobby, profile } = candidate;
+    let result: Plan;
+    try {
+      result = candidate.plan ?? (await ask("plan", hobby.name, profile));
+      signal.throwIfAborted();
+    } catch {
+      signal.throwIfAborted();
+      proposed.current = "preview";
+      return (lastReply.current = t.tryAgain + " " + guideVoice.start);
+    }
+    setOffer(null);
+    clear();
+    history.current.push(page);
+    update({
+      profile,
+      page: 1,
+      plan: result,
+      hobby,
+      choices: null,
+      done: [],
+      items: result.supplies.map(() => "need"),
+      description: "",
+    });
+    remember(s);
+    proposed.current = "finish";
+    const first = tasks(result.steps[0])[0] || result.steps[0].instruction;
+    return (lastReply.current = first + " " + t.coachDone);
+  }
   const discovery = useRef(0);
   const [suggestion, suggest] = useState(-1);
   const proposed = useRef("");
   const lastReply = useRef("");
+  function followUp(name: string) {
+    if (realtime && name === "finish") {
+      proposed.current = name;
+      return "";
+    }
+    return nextQuestion(name);
+  }
   const nextQuestion = (name: string) => {
     proposed.current = name;
     if (hobbies.includes(name)) return "";
@@ -1111,7 +1156,7 @@ function App({
     if (page === 5) return current?.title + ". " + t.askEarn;
     if (plan && next < 0) return t.done + ". " + t.askEarn;
     if (page === 1 && plan) return instruction + " " + t.coachDone;
-    return plan ? plan.project + ". " + t.resumeChat : t.coachHome;
+    return plan ? plan.project + ". " + t.resumeChat : guideVoice.hello;
   }
   function targetKey() {
     if (waiting) return "";
@@ -1121,7 +1166,7 @@ function App({
     if (page === 3) return "price";
     if (page === 2) return "community";
     if (proposed.current === "suggestion") return "suggestion";
-    if (page === 0) return plan ? "lesson" : "explore";
+    if (page === 0) return plan ? "lesson" : offer ? "suggestion" : "";
     if (proposed.current === "cart") return "cart";
     if (proposed.current === "all") return "all";
     if (page === 4 || proposed.current === "supplies") return "supplies";
@@ -1154,6 +1199,7 @@ function App({
     greeting,
     display: (message) => explain(message),
     stopped: (reason) => {
+      setOffer(null);
       pointTo("");
       if (videoRef.current?.opened()) videoRef.current.execute("pause");
       standby(false);
@@ -1238,6 +1284,7 @@ function App({
           const el = locate(key);
           const label = el?.innerText.trim();
           pointTo(el ? key : "");
+          if (offer && page === 0) return lastReply.current;
           if (el && ["done", "video", "review", "all"].includes(key)) {
             proposed.current =
               key === "all" ? "all" : key === "done" ? "finish" : "";
@@ -1356,7 +1403,98 @@ function App({
         changeLanguage(language);
         const tr = labels(language);
         proposed.current = plan ? "lesson" : "";
-        return (lastReply.current = plan ? tr.resumeChat : tr.startVoice);
+        setOffer(null);
+        return (lastReply.current = plan
+          ? tr.resumeChat
+          : welcome(language).hello);
+      }
+      if (realtime && page === 0 && !plan && !s.choices && !mode) {
+        const normalized = localCommand(words, lang)
+          .toLowerCase()
+          .trim()
+          .replace(/[।.!?,]+$/g, "");
+        if (
+          offer &&
+          last === "preview" &&
+          (accepts.test(plain) || isResume.test(plain))
+        ) {
+          return startOffer(offer, signal);
+        }
+        if (declines.test(plain)) {
+          setOffer(null);
+          proposed.current = "";
+          return (lastReply.current = guideVoice.decline);
+        }
+        if (
+          /^(repeat|again|say that again|दोबारा|फिर से|ಮತ್ತೆ|மீண்டும்)$/.test(plain)
+        )
+          return lastReply.current;
+        if (
+          offer &&
+          /^(start it|let.s do that|yes,? (i.m ready|let.s start|go ahead)|okay,? let.s start|शुरू करें|हाँ शुरू करो)$/.test(
+            plain,
+          )
+        )
+          return startOffer(offer, signal);
+        const direct = quick(normalized)[0]?.action;
+        const named = cards.findIndex(
+          (c) => c.hobby.name.toLowerCase() === normalized,
+        );
+        const index = named >= 0 ? named : hobbies.indexOf(direct);
+        const simple =
+          /^(?:(?:i (?:want|would like) to |i.d like to |please )?(?:learn |try |teach me |start )?(?:hand |balcony )?(?:rangoli|gardening|garden|embroidery)|रंगोली|कढ़ाई|बागवानी)$/i.test(
+            normalized,
+          );
+        if (index >= 0 && (named >= 0 || simple)) {
+          const c = cards[index];
+          return previewProject(
+            { ...c, profile: words.slice(0, 500) },
+            guideVoice.preview[index] || c.plan.project + ". " + c.hobby.why,
+          );
+        }
+        if (
+          !direct ||
+          hobbies.includes(direct) ||
+          direct === "create" ||
+          direct === "unknown" ||
+          direct === "supplies" ||
+          direct === "read" ||
+          direct === "lesson"
+        ) {
+          try {
+            const answer = await ask(
+              "welcome",
+              words,
+              JSON.stringify({
+                project: offer?.hobby.name,
+                previous: lastReply.current.slice(0, 200),
+              }),
+            );
+            signal.throwIfAborted();
+            if (answer.topic === "question") {
+              proposed.current = offer ? "preview" : "";
+              return (lastReply.current = answer.reply);
+            }
+            const card = cards[hobbies.indexOf(answer.topic)];
+            const hobby = card?.hobby ?? {
+              name: answer.name,
+              why: answer.reply,
+              level: t.begin,
+              start: answer.name,
+              idea: answer.reply,
+              query: answer.name,
+              time: t.begin,
+            };
+            return previewProject(
+              { hobby, plan: card?.plan, profile: words.slice(0, 500) },
+              answer.reply,
+            );
+          } catch {
+            signal.throwIfAborted();
+            return (lastReply.current = guideVoice.clarify);
+          }
+        }
+        setOffer(null);
       }
       if (isDiscover.test(plain)) {
         if (page !== 0 || s.choices) {
@@ -1431,8 +1569,12 @@ function App({
         if (page !== 1) go(1);
         savePart(section + 1);
         window.scrollTo(0, 0);
-        return (lastReply.current =
-          lessonText(next, section + 1) + " " + nextQuestion("finish"));
+        return (lastReply.current = [
+          lessonText(next, section + 1),
+          followUp("finish"),
+        ]
+          .filter(Boolean)
+          .join(" "));
       }
       if (yes && last === "suggestion")
         words = cards[discovery.current].hobby.name;
@@ -1449,6 +1591,10 @@ function App({
             : "",
         );
         return lastReply.current;
+      }
+      if (realtime && plan && page === 1 && last === "finish" && yes) {
+        proposed.current = "finish";
+        return (lastReply.current = t.coachDone);
       }
       if (yes && (!last || last === "finish"))
         return last === "finish"
@@ -1559,7 +1705,7 @@ function App({
             spokenMessage && !/[.?!।]$/.test(spokenMessage)
               ? spokenMessage + "."
               : spokenMessage,
-            nextQuestion(prompt || ""),
+            followUp(prompt || ""),
           ]
             .filter(Boolean)
             .join(" ");
@@ -2080,7 +2226,20 @@ function App({
                       </>
                     ) : (
                       <>
-                        {suggestion < 0 && <p>{t.startVoice}</p>}
+                        {offer && (
+                          <div className="suggestion">
+                            <h2>{offer.plan?.project || offer.hobby.name}</h2>
+                            <p>{offer.hobby.why}</p>
+                            <button
+                              onClick={() => choose(offer.hobby, offer.profile)}
+                            >
+                              {t.start}
+                            </button>
+                          </div>
+                        )}
+                        {!chat.active && suggestion < 0 && (
+                          <p>{t.startVoice}</p>
+                        )}
                         {suggestion >= 0 && (
                           <div className="suggestion">
                             <h2>{cards[suggestion].hobby.name}</h2>
@@ -2119,7 +2278,10 @@ function App({
                   <div className="heroart">
                     <Art
                       i={
-                        cards.find((c) => c.hobby.name === hobby?.name)?.i ?? 0
+                        cards.find(
+                          (c) =>
+                            c.hobby.name === (offer?.hobby.name ?? hobby?.name),
+                        )?.i ?? 0
                       }
                     />
                   </div>
@@ -2226,16 +2388,20 @@ function App({
                 current && (
                   <>
                     <section className="mint guidedLesson">
-                      <strong>
-                        {page === 5 ? t.create : next < 0 ? t.done : t.next}
-                      </strong>
+                      {(!chat.active || page === 5 || next < 0) && (
+                        <strong>
+                          {page === 5 ? t.create : next < 0 ? t.done : t.next}
+                        </strong>
+                      )}
                       <h2>{current.title}</h2>
                       {page === 1 && next >= 0 && (
                         <>
-                          <small>
-                            {t.part} {section + 1} / {parts.length} ·{" "}
-                            {current.minutes} {t.min}
-                          </small>
+                          {!chat.active && (
+                            <small>
+                              {t.part} {section + 1} / {parts.length} ·{" "}
+                              {current.minutes} {t.min}
+                            </small>
+                          )}
                           <Diagram
                             craft={presetIndex}
                             lesson={next}
@@ -2243,6 +2409,11 @@ function App({
                             title={instruction}
                           />
                         </>
+                      )}
+                      {page === 1 && next >= 0 && (
+                        <p className="instruction" aria-live="polite">
+                          {instruction}
+                        </p>
                       )}
                       <LessonVideo
                         key={JSON.stringify([
@@ -2259,11 +2430,11 @@ function App({
                         active={chat.active}
                         title={current.title}
                       />
-                      <p className="instruction" aria-live="polite">
-                        {page === 1 && next >= 0
-                          ? instruction
-                          : current.instruction}
-                      </p>
+                      {(page !== 1 || next < 0) && (
+                        <p className="instruction" aria-live="polite">
+                          {current.instruction}
+                        </p>
+                      )}
                       {page === 1 && next >= 0 && (
                         <div className="row">
                           <button data-done onClick={advance}>
@@ -2292,7 +2463,9 @@ function App({
                           ? instruction
                           : current.instruction,
                       )}
-                      {page === 1 && next >= 0 && <small>{t.practice}</small>}
+                      {page === 1 && next >= 0 && !chat.active && (
+                        <small>{t.practice}</small>
+                      )}
 
                       {live && (
                         <button

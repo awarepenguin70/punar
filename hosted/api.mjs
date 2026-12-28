@@ -120,6 +120,7 @@ async function hear(env, lang, body) {
   return ok({ lang, text: str(r.transcript, 2400) });
 }
 async function assistant(env, b) {
+  if (b.task === "welcome") return welcomeTurn(env, b);
   const lang = locale(b.lang),
     q = str(b.question),
     context = str(b.context);

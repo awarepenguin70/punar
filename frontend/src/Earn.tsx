@@ -1,3 +1,4 @@
+import { practice } from "./practice";
 import React from "react";
 import type { Plan } from "./catalog";
 export type Entry = {
@@ -89,19 +90,21 @@ export function Earn({
                   maxLength={500}
                   onChange={(e) => update({ description: e.target.value })}
                 />
-                <a
-                  href={
-                    "https://wa.me/?text=" + encodeURIComponent(description)
-                  }
-                >
-                  WhatsApp ↗
-                </a>
+                {!practice && (
+                  <a
+                    href={
+                      "https://wa.me/?text=" + encodeURIComponent(description)
+                    }
+                  >
+                    WhatsApp ↗
+                  </a>
+                )}
               </>
             )}
           </>
         )}
         <p>{t.tip}</p>
-        <a href="https://supplier.meesho.com/">Meesho ↗</a>
+        {!practice && <a href="https://supplier.meesho.com/">Meesho ↗</a>}
       </section>
       <section>
         <h2>{t.ledger}</h2>

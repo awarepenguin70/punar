@@ -1,3 +1,4 @@
+import { practice, localResponse, recorded } from "./practice";
 import { localCommand } from "./i18n";
 import { renderedControls, usePointer, orient, ordinal, locate } from "./coach";
 import {
@@ -64,7 +65,7 @@ import { Earn, type Account } from "./Earn";
 import "./style.css";
 type Resource = { title: string; query: string; video: string };
 type Choices = { reply: string; options: Hobby[] };
-type State = Account & {
+export type State = Account & {
   cart: Cart;
   page: number;
   lang: Lang;
@@ -81,6 +82,7 @@ async function request(
   data?: unknown,
   method = data ? "POST" : "GET",
 ) {
+  if (practice) return localResponse(path, data, method);
   const res = await fetch(path, {
     method,
     headers: {
@@ -266,7 +268,10 @@ function App({
     };
   }, [query, page, lang, tutorial]);
   useEffect(() => {
-    if (audio) player.current?.play().catch(() => {});
+    if (audio) {
+      if (practice) player.current?.scrollIntoView({ block: "center" });
+      player.current?.play().catch(() => {});
+    }
     return () => URL.revokeObjectURL(audio);
   }, [audio]);
   function update(patch: Partial<State>) {
@@ -292,6 +297,7 @@ function App({
   }
   function silence() {
     pause(false);
+    player.current?.pause();
     window.speechSynthesis?.cancel();
     window.speechSynthesis?.resume();
     speakingNow(false);
@@ -329,6 +335,15 @@ function App({
   }
   async function listen(text: string) {
     silence();
+    const recording = recorded(lang, text);
+    if (recording) {
+      if (audio === recording && player.current) {
+        play(recording);
+        player.current.currentTime = 0;
+        void player.current.play().catch(() => explain(text));
+      } else play(recording);
+      return;
+    }
     if (!live) {
       if (!window.speechSynthesis) {
         explain(text);
@@ -1014,7 +1029,7 @@ function App({
       else if (target === 0) prompt = "lesson";
       else if (target === 3) message += ". " + t.coachPrice;
     }
-    if (turn && target === 2) message = t.coachMarket;
+    if (turn && target === 2) message = practice ? t.group : t.coachMarket;
     if (turn && target === 3 && !plan) message = t.earn + ". " + t.coachPrice;
     await feedback(message || voiceExample, prompt);
   }
@@ -1072,7 +1087,7 @@ function App({
             ". " +
             t.coachReview
         : t.emptyCart;
-    if (page === 2) return t.coachMarket;
+    if (page === 2) return practice ? t.group : t.coachMarket;
     if (page === 3) return t.coachPrice;
     if (page === 4)
       return t.kit + ". " + (presetIndex === 0 ? t.coachKit : t.thanks);
@@ -1654,20 +1669,21 @@ function App({
         t={t}
       />
     );
-  const market = (seller: boolean) => (
-    <Market
-      lang={lang}
-      live={live}
-      read={read}
-      key={String(seller)}
-      seller={seller}
-      title={plan?.project || ""}
-      details={s.description}
-      price={s.costs[3]}
-      t={t}
-      record={(entry) => update({ entries: [entry, ...s.entries] })}
-    />
-  );
+  const market = (seller: boolean) =>
+    practice ? null : (
+      <Market
+        lang={lang}
+        live={live}
+        read={read}
+        key={String(seller)}
+        seller={seller}
+        title={plan?.project || ""}
+        details={s.description}
+        price={s.costs[3]}
+        t={t}
+        record={(entry) => update({ entries: [entry, ...s.entries] })}
+      />
+    );
   const form = mode && (
     <section>
       <label htmlFor="answer">{t[mode]}</label>
@@ -1798,6 +1814,17 @@ function App({
         </div>
       </header>
       {!welcomeScreen && navigatorBar}
+      {practice && !chat.active && (
+        <aside className="practiceBanner">
+          <strong>{t.localCheckout}</strong>
+          <a
+            href={import.meta.env.BASE_URL + "demo.mp4"}
+            rel="noopener noreferrer"
+          >
+            {t.watch} · Sarvam · हिन्दी · 1:20
+          </a>
+        </aside>
+      )}
       <details className="access">
         <summary>{t.access}</summary>
         <div className="accessOptions">
@@ -1872,6 +1899,7 @@ function App({
           )}
           {audio && (
             <div className="row">
+              {practice && <strong>Sarvam · Bulbul</strong>}
               <audio ref={player} src={audio} controls />
               {!heard && <button onClick={() => play("")}>{t.close}</button>}
             </div>
@@ -2123,6 +2151,9 @@ function App({
                           current.minutes + " " + t.min}
                         {plan.supplies.length === 0 && current.needs}
                       </p>
+                      {practice && page === 1 && next >= 0 && (
+                        <small>Sarvam · Bulbul</small>
+                      )}
                       {read(
                         page === 1 && next >= 0
                           ? instruction
@@ -2296,7 +2327,7 @@ function App({
             />
           )}
           <footer>
-            <small>{t.privacy}</small>
+            <small>{practice ? t.practicePrivacy : t.privacy}</small>
             <button
               className="light"
               onClick={() => {

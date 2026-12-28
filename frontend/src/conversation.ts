@@ -1,3 +1,4 @@
+import { recorded } from "./practice";
 import { useRef, useEffect, useState } from "react";
 import { capture } from "./voice";
 import { playAndListen } from "./duplex";
@@ -182,6 +183,19 @@ export function useConversation(options: Options) {
           await operation<void>(
             signal,
             (done, fail) => {
+              const src = recorded(lang, reply);
+              if (src) {
+                const audio = new Audio(src);
+                audio.playbackRate = speed;
+                audio.onended = () => done();
+                audio.onerror = fail;
+                audio.play().catch(fail);
+                return () => {
+                  audio.onended = null;
+                  audio.onerror = null;
+                  audio.pause();
+                };
+              }
               const speech = new SpeechSynthesisUtterance(reply);
               speech.lang = lang + "-IN";
               speech.rate = 0.92 * speed;

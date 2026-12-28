@@ -1104,3 +1104,19 @@ mark {
   background: var(--paper);
   min-height: 46px;
 }
+.practiceBanner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  max-width: 1120px;
+  width: 92%;
+  margin: auto;
+  font-size: 17px;
+  color: var(--green);
+}
+.practiceBanner a {
+  min-height: 44px;
+  white-space: normal;
+  padding: 4px 0;
+}

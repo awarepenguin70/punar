@@ -4,11 +4,17 @@
 
 **Rahul Prasad** · Team **Solo** · Discord **awarepenguin70** · [Twitter / X @awarepenguin70](https://x.com/awarepenguin70)
 
-[Language guide](#language-guide) · [Six Sarvam integrations](#built-with-sarvam) · [Tests](#tests)
+[**Try Punar in your browser**](https://awarepenguin70.github.io/punar/) · [Language guide](#language-guide) · [Six Sarvam integrations](#built-with-sarvam) · [Tests](#tests)
 
 A mother who spent years making time for her family may now have twenty minutes to herself. Finding a tutorial, remembering which materials she owns and picking up yesterday’s stitch can take longer than that. Punar puts those steps in one place. A finished gift is a complete outcome. Selling it is optional.
 
 **Learn a New Skill** · [Watch the Hindi walkthrough](demo/Punar-Hindi.mp4) · [English captions](demo/Punar-Hindi.en.srt) · [15-second sample](demo/Punar-Checkpoint-2.mp4)
+
+### Public practice site
+
+[Open the free practice site](https://awarepenguin70.github.io/punar/) on a phone or computer. Choose a language, select a project, then tap Listen inside a lesson. The 171 prerecorded Bulbul clips cover greetings and individual starter instructions. Browser speech recognition and other spoken replies depend on your device and browser provider. Progress and simulated receipts stay in the current tab’s session. On shared devices, use Delete all my data before leaving.
+
+The site runs without API credentials. Only the full server version has live Sarvam conversations with interruptions, generated plans, shared listings, listing translation and the Razorpay test integration. The Hindi walkthrough shows that server version. The public site offers practice checkout only.
 
 ### Try the interruption
 
@@ -88,7 +94,7 @@ python -m uvicorn backend.main:app --port 8173 --no-access-log
 | COOKIE_SECURE | Set to 1 for HTTPS and 0 for localhost HTTP |
 | PORT | Container port, default 8080 |
 
-**Current status.** Local text mode was exercised in Chrome with no provider keys. Choose Hindi, type an interest, choose embroidery, save the search, mark supplies, complete a step and refresh. The keyless guide ranks three translated starter projects by keyword. It does not tailor costs or timing to your answers. The calculator defaults are editable examples in rupees. Ledger entries are separate, stored in integer paise and never move money. This demo runs locally.
+**Current status.** Local text mode was exercised in Chrome with no provider keys. Choose Hindi, type an interest, choose embroidery, save the search, mark supplies, complete a step and refresh. The keyless guide ranks three translated starter projects by keyword. It does not tailor costs or timing to your answers. The calculator defaults are editable examples in rupees. Ledger entries are separate, stored in integer paise and never move money. The full server runs locally.
 
 ## Language guide
 
@@ -177,3 +183,19 @@ For a future HTTPS host, use one instance, a persistent volume writable by UID 1
 ## What comes next
 
 Validate real calls in each language with native speakers, check vendor links on target devices, test low-end phones with assistive technology, add an account recovery option and automatic expiry of abandoned data, then support simultaneous projects. The current demo saves a whole session snapshot, so simultaneous tabs can overwrite changes. Voice capture uses ScriptProcessorNode for this prototype. Migrate to AudioWorklet for longer-term browser support.
+
+
+## Rebuild the free practice site
+
+The gh-pages branch contains only static files. Use a fresh output folder. These commands reuse existing greeting and instruction recordings without any API calls. If the wording or order of the starter lessons changes, update the affected audio before release.
+
+```sh
+git fetch origin gh-pages
+mkdir -p /tmp/punar-clips
+git archive origin/gh-pages bulbul | tar -x -C /tmp/punar-clips
+(cd frontend && npx tsc && npx vite build --mode pages --base=/punar/ --outDir dist-pages)
+python scripts/prepare_pages.py /tmp/punar-clips/bulbul /tmp/punar-site/punar
+python -m http.server 8208 --bind 127.0.0.1 --directory /tmp/punar-site
+```
+
+Run `python backend/tests/pages_browser.py` in a second terminal. The packaging script checks the release file list and scans the output against locally configured secrets. Keep all credentials and server databases outside the site directory.

@@ -55,7 +55,8 @@ const commands = new Map(
 export function localCommand(text: string, lang: Lang) {
   return commands.get(lang)?.get(normalizeWord(text)) ?? text;
 }
-const rows = `language|Language|भाषा|ಭಾಷೆ|மொழி
+const rows = `practicePrivacy|Practice only. Progress stays in this tab. Browser voice may use its provider. Avoid personal details.|सिर्फ अभ्यास। प्रगति इसी टैब में रहेगी। ब्राउज़र आवाज़ अपने सेवा प्रदाता को भेज सकता है। निजी जानकारी न दें।|ಅಭ್ಯಾಸ ಮಾತ್ರ. ಪ್ರಗತಿ ಈ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ. ಬ್ರೌಸರ್ ಧ್ವನಿಯನ್ನು ಸೇವಾ ಪೂರೈಕೆದಾರರಿಗೆ ಕಳುಹಿಸಬಹುದು. ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ನೀಡಬೇಡಿ.|பயிற்சி மட்டும். முன்னேற்றம் இந்தத் தாவலில் இருக்கும். உலாவி குரலை அதன் சேவை வழங்குநருக்கு அனுப்பலாம். தனிப்பட்ட தகவலைத் தவிர்க்கவும்.
+language|Language|भाषा|ಭಾಷೆ|மொழி
 translateListing|Translate for me|अनुवाद करें|ಅನುವಾದಿಸಿ|மொழிபெயர்
 machineTranslation|Translated by Sarvam|Sarvam का अनुवाद|Sarvam ಅನುವಾದ|Sarvam மொழிபெயர்ப்பு
 translationFailed|Couldn’t translate. Try again or read the original above.|अनुवाद नहीं हुआ। फिर कोशिश करें या ऊपर मूल विवरण पढ़ें।|ಅನುವಾದ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಮೇಲಿನ ಮೂಲವನ್ನು ಓದಿ.|மொழிபெயர்க்க முடியவில்லை. மீண்டும் முயலுங்கள் அல்லது மேலே உள்ள மூலத்தைப் படியுங்கள்.

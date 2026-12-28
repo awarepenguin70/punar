@@ -15,8 +15,8 @@ export const demonstrations = [
     ["9PpPsHLC9FQ", "9wKOt3BFC-0"],
     ["FdJ8rmuV3_Y"],
   ],
-  [["lN_oJzkbCS4"], ["131NMv3O3mk"], ["Ik6ku8TBMHU"]],
-  [["S4gOaxWf3MU", "6znUd5meTOk"], ["riTKhqABeXY"], ["WSj0KN8-MMU"]],
+  [["lN_oJzkbCS4"], ["131NMv3O3mk"], ["GHeiQJrdSCQ"]],
+  [["S4gOaxWf3MU", "6znUd5meTOk"], ["riTKhqABeXY"], ["5FLhvIxlv5o"]],
 ];
 export type Command = "play" | "pause" | "replay" | "slow" | "normal" | "close";
 export function videoCommand(q: string, opened: boolean): Command | undefined {
@@ -96,10 +96,21 @@ export type VideoHandle = {
 };
 export const LessonVideo = forwardRef<
   VideoHandle,
-  { ids: string[]; lang: Lang; active: boolean; title: string }
->(({ ids, lang, active, title }, ref) => {
+  {
+    ids: string[];
+    lang: Lang;
+    active: boolean;
+    title: string;
+    visualOnly?: boolean;
+    pending?: boolean;
+  }
+>(({ ids, lang, active, title, pending, visualOnly }, ref) => {
   const t = labels(lang);
-  const [id, select] = useState("");
+  const [picked, select] = useState("");
+  const id = picked === "pending" ? (pending ? "" : ids[0]) : picked;
+  useEffect(() => {
+    if (picked === "pending" && !pending) select(id || "");
+  }, [picked, pending, id]);
   const [message, show] = useState("");
   const [rate, setRate] = useState(1);
 
@@ -109,7 +120,7 @@ export const LessonVideo = forwardRef<
   const voice = useRef(active);
   voice.current = active;
 
-  const isOpen = !!id;
+  const isOpen = !!picked;
   const apply = (cmd: Command, p: Player) => {
     if (cmd === "pause") {
       p.pauseVideo();
@@ -153,7 +164,7 @@ export const LessonVideo = forwardRef<
     if (!ids.length) return t.videoError;
     desired.current = cmd;
     if (!isOpen && cmd === "pause") return t.videoPaused;
-    if (!isOpen) select(ids[0]);
+    if (!isOpen) select(pending ? "pending" : ids[0]);
     if (cmd !== "pause" && isOpen && active) reveal();
     const reply = yt.current ? apply(cmd, yt.current) : t.videoHint;
     show(reply);
@@ -229,6 +240,7 @@ export const LessonVideo = forwardRef<
   if (!ids.length) return null;
   return (
     <div className="demoVideo" data-video-controls="">
+      {visualOnly && <small>{t.visualOnly}</small>}
       {!isOpen ? (
         <button onClick={() => execute("play")}>
           <span aria-hidden="true">▶</span>

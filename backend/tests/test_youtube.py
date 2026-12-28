@@ -12,7 +12,7 @@ def test_local_key_and_preferred_audio(tmp_path, monkeypatch):
     youtube.search.cache_clear()
     main.counts.clear()
     client = TestClient(main.app)
-    endpoint = "/api/resources?lang=hi&demo=5-T7jvqQ6Mw&q="
+    endpoint = "/api/resources?lang=hi&q="
     assert client.get(endpoint + "embroidery").json() == []
     (tmp_path / ".env").write_text("YOUTUBE_API_KEY=test-only\n")
     videos = [
@@ -54,9 +54,44 @@ def test_local_key_and_preferred_audio(tmp_path, monkeypatch):
         }
 
     monkeypatch.setattr(HttpRequest, "execute", execute)
-    for name in ["embroidery", "threading"]:
+    for name in ["सुई में धागा"] * 2:
         assert client.get(endpoint + name).json() == [
             {"query": name, "title": videos[-1][0], "video": "00000000006"}
         ]
     assert len(calls) == 2
     youtube.search.cache_clear()
+
+
+def test_catalog_all_languages_without_search(monkeypatch):
+    youtube.catalog_metadata.cache_clear()
+    monkeypatch.setattr(youtube, "youtube_key", lambda: "test")
+    calls = []
+
+    def execute(self):
+        url = urlsplit(self.uri)
+        assert url.path.endswith("/videos")
+        ids = parse_qs(url.query)["id"][0].split(",")
+        assert len(ids) == len(set(ids)) <= 50
+        calls.append(ids)
+        return {
+            "items": [
+                {
+                    "id": vid,
+                    "snippet": {"title": vid, "defaultAudioLanguage": tag},
+                    "status": {"embeddable": i != 1},
+                }
+                for i, (vid, tag) in enumerate(
+                    zip(ids, ["en", "hi", None, "hi-IN", "kn", "ta"])
+                )
+            ]
+        }
+
+    monkeypatch.setattr(HttpRequest, "execute", execute)
+    for demo in youtube.reviewed:
+        for lang, index in zip(["en", "hi", "kn", "ta"], [0, 3, 4, 5]):
+            hits = youtube.suggestions(lang, "tutorial", demo)
+            assert [v.video for v in hits] == (
+                [calls[0][index]] if demo == "5-T7jvqQ6Mw" else []
+            )
+    assert len(calls) == 1
+    youtube.catalog_metadata.cache_clear()

@@ -226,14 +226,14 @@ function App({
         .join(" ")
         .slice(0, 480)
     : "";
-  const videoIds = Array.from(
-    new Set(
-      [
-        ...videos.filter((v) => v.query === query).map((v) => v.video),
-        tutorial,
-      ].filter(Boolean),
-    ),
+  const requestKey = JSON.stringify([query, lang, tutorial]);
+  const [resolved, resolveVideos] = useState("");
+  const pending = !!tutorial && !!query && resolved !== requestKey;
+  const matches = videos.filter(
+    (v) => resolved === requestKey && v.query === query,
   );
+  const visualOnly = !!tutorial && !matches.length;
+  const videoIds = visualOnly ? [tutorial] : matches.map((v) => v.video);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -241,6 +241,7 @@ function App({
   useEffect(() => {
     let valid = true;
     list([]);
+    resolveVideos("");
     if (query && (page === 1 || page === 5))
       json(
         "/api/resources?lang=" +
@@ -250,8 +251,13 @@ function App({
           "&demo=" +
           (tutorial || ""),
       )
-        .then((v) => valid && list(v))
-        .catch(() => {});
+        .catch(() => [])
+        .then((v) => {
+          if (valid) {
+            list(v);
+            resolveVideos(requestKey);
+          }
+        });
     return () => {
       valid = false;
     };
@@ -1861,6 +1867,8 @@ function App({
                         ])}
                         ref={videoRef}
                         ids={videoIds}
+                        visualOnly={visualOnly && !pending}
+                        pending={pending}
                         lang={lang}
                         active={chat.active}
                         title={current.title}
@@ -1926,15 +1934,13 @@ function App({
                             video: videoIds[0],
                           },
                         ]
-                      : videos.length
-                        ? videos
-                        : [
-                            {
-                              title: current.query,
-                              query: current.query,
-                              video: "",
-                            },
-                          ]
+                      : [
+                          {
+                            title: current.query,
+                            query: current.query,
+                            video: "",
+                          },
+                        ]
                     ).map(lesson)}
                     <a
                       href={

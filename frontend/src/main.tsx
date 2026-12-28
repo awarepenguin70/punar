@@ -1374,7 +1374,7 @@ function App({
         savePart(section + 1);
         window.scrollTo(0, 0);
         return (lastReply.current =
-          lessonText(next, section + 1) + ". " + nextQuestion("finish"));
+          lessonText(next, section + 1) + " " + nextQuestion("finish"));
       }
       if (yes && last === "suggestion")
         words = cards[discovery.current].hobby.name;
@@ -1631,6 +1631,9 @@ function App({
     );
   const market = (seller: boolean) => (
     <Market
+      lang={lang}
+      live={live}
+      read={read}
       key={String(seller)}
       seller={seller}
       title={plan?.project || ""}

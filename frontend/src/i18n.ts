@@ -1,6 +1,9 @@
 export const langs = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ", ta: "தமிழ்" };
 export type Lang = keyof typeof langs;
-const rows = `coachStart|Needle, thread and a scrap of cotton are enough to start.|शुरू करने के लिए सुई, धागा और थोड़ा सूती कपड़ा काफ़ी है।|ಆರಂಭಕ್ಕೆ ಸೂಜಿ, ದಾರ ಮತ್ತು ಸ್ವಲ್ಪ ಹತ್ತಿ ಬಟ್ಟೆ ಸಾಕು.|தொடங்க ஊசி, நூல், ஒரு சிறு பருத்தித் துணி போதும்.
+const rows = `translateListing|Translate for me|अनुवाद करें|ಅನುವಾದಿಸಿ|மொழிபெயர்
+machineTranslation|Translated by Sarvam|Sarvam का अनुवाद|Sarvam ಅನುವಾದ|Sarvam மொழிபெயர்ப்பு
+translationFailed|Couldn’t translate. Try again or read the original above.|अनुवाद नहीं हुआ। फिर कोशिश करें या ऊपर मूल विवरण पढ़ें।|ಅನುವಾದ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಮೇಲಿನ ಮೂಲವನ್ನು ಓದಿ.|மொழிபெயர்க்க முடியவில்லை. மீண்டும் முயலுங்கள் அல்லது மேலே உள்ள மூலத்தைப் படியுங்கள்.
+coachStart|Needle, thread and a scrap of cotton are enough to start.|शुरू करने के लिए सुई, धागा और थोड़ा सूती कपड़ा काफ़ी है।|ಆರಂಭಕ್ಕೆ ಸೂಜಿ, ದಾರ ಮತ್ತು ಸ್ವಲ್ಪ ಹತ್ತಿ ಬಟ್ಟೆ ಸಾಕು.|தொடங்க ஊசி, நூல், ஒரு சிறு பருத்தித் துணி போதும்.
 coachOwn|If you have it, say “I already have it”.|अगर आपके पास है तो कहें “मेरे पास है”।|ನಿಮ್ಮ ಬಳಿ ಇದ್ದರೆ “ನನ್ನ ಬಳಿ ಇದೆ” ಎನ್ನಿ.|உங்களிடம் இருந்தால் “என்னிடம் உள்ளது” என்று சொல்லுங்கள்.
 coachHome|What would you like to try? Say “embroidery”, “gardening” or “rangoli”.|क्या सीखना चाहेंगी? “कढ़ाई”, “बागवानी” या “रंगोली” कहें।|ಏನು ಕಲಿಯಲು ಇಷ್ಟ? “ಕಸೂತಿ”, “ತೋಟಗಾರಿಕೆ” ಅಥವಾ “ರಂಗೋಲಿ” ಎನ್ನಿ.|என்ன கற்றுக்கொள்ள விரும்புகிறீர்கள்? “பூத்தையல்”, “தோட்டம்” அல்லது “கோலம்” என்று சொல்லுங்கள்.
 coachDone|Take your time. Say “done” when you’re ready.|आराम से करें। पूरा होने पर “हो गया” कहें।|ನಿಧಾನವಾಗಿ ಮಾಡಿ. ಮುಗಿದಾಗ “ಆಯಿತು” ಎನ್ನಿ.|நிதானமாகச் செய்யுங்கள். முடித்ததும் “முடிந்தது” என்று சொல்லுங்கள்.

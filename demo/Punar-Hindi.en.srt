@@ -1,0 +1,59 @@
+1
+00:00:02,512 --> 00:00:06,918
+Punar: What would you like to learn? Embroidery, gardening or rangoli?
+
+2
+00:00:06,978 --> 00:00:08,978
+Learner: I'd like to learn embroidery.
+
+3
+00:00:11,303 --> 00:00:17,701
+Punar: A needle, thread and scrap cotton are enough. Show the supplies?
+
+4
+00:00:17,761 --> 00:00:19,761
+Learner: Yes, please.
+
+5
+00:00:21,580 --> 00:00:30,510
+Punar: These are sample prices. The total would be ₹277. Add the missing supplies?
+
+6
+00:00:30,570 --> 00:00:32,570
+Learner: Yes.
+
+7
+00:00:33,711 --> 00:00:34,961
+Punar: ₹277 in total. Shall I open…
+
+8
+00:00:35,021 --> 00:00:37,021
+Learner: I already have a needle.
+
+9
+00:00:39,424 --> 00:00:46,325
+Punar: You have a needle. The new total is ₹228. No order placed. Read the lesson?
+
+10
+00:00:46,385 --> 00:00:48,385
+Learner: Yes.
+
+11
+00:00:49,689 --> 00:00:55,583
+Punar: Thread the needle and tie a knot. Say 'done' when ready.
+
+12
+00:00:55,643 --> 00:00:57,643
+Learner: Done.
+
+13
+00:00:58,858 --> 00:01:05,769
+Punar: Make five even stitches on scrap cloth. Take your time.
+
+14
+00:01:05,829 --> 00:01:07,829
+Learner: Stop.
+
+15
+00:01:12,634 --> 00:01:19,758
+Punar: I embroidered a red flower on this cotton handkerchief. I can also make it in blue.

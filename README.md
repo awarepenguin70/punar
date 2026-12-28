@@ -4,6 +4,16 @@
 
 A mother who spent years making time for her family may now have twenty minutes to herself. Finding a tutorial, remembering which materials she owns and picking up yesterday’s stitch can take longer than that. Punar puts those steps in one place. A finished gift is a complete outcome. Selling it is optional.
 
+**Learn a New Skill** · [Watch the Hindi walkthrough](demo/Punar-Hindi.mp4) · [English captions](demo/Punar-Hindi.en.srt) · [15-second sample](demo/Punar-Checkpoint-2.mp4)
+
+### Try the interruption
+
+In Chrome, choose Hindi and tap the microphone once. Say “मुझे कढ़ाई सीखनी है।” Say yes to see supplies, then yes to add them. While Punar is speaking, say “मेरे पास पहले से ही सुई है।” The practice cart should change from ₹277 to ₹228. Say yes to hear the lesson and “हो गया” to continue. The current instruction resumes after a reload in the same browser. This path uses a server-side Sarvam key.
+
+The recording uses synthetic learner speech through a test microphone, real Sarvam responses and a local practice cart. The final scene uses an example Community listing from a second browser session. No money changes hands. For another test, ask “Which button lets me watch someone do this?” during a lesson. [See the highlighted control](screenshots/voice-guide.png). The UI checks Sarvam 105B’s proposed target against rendered controls before pointing to it.
+
+Without a key, select a starter project, mark the needle as owned, add the remaining essentials and complete the first instruction by touch. The interface supports Hindi, Kannada, Tamil and English. Real-room interruption performance still needs user testing.
+
 ![Home with starter crafts](screenshots/home.png)
 
 [Hindi journey](screenshots/journey.png) · [Materials](screenshots/materials.png) · [Kannada](screenshots/kn.png) · [Tamil](screenshots/ta.png) · [Pricing](screenshots/earn.png) · [90-second demo, feedback and social drafts](docs/demo.md)
@@ -66,7 +76,7 @@ python -m uvicorn backend.main:app --port 8173 --no-access-log
 
 | Variable | Meaning |
 |---|---|
-| SARVAM_API_KEY | Optional server secret enabling the three live services |
+| SARVAM_API_KEY | Optional server secret enabling the four live services |
 | RAZORPAY_KEY_ID | Test Key ID beginning with rzp_test_ |
 | RAZORPAY_KEY_SECRET | Matching test secret, backend only |
 | YOUTUBE_API_KEY | Optional server key with YouTube Data API v3 enabled |
@@ -80,6 +90,7 @@ python -m uvicorn backend.main:app --port 8173 --no-access-log
 
 The [React interaction flow](frontend/src/main.tsx) calls the [FastAPI routes](backend/main.py). All provider requests live in [providers.py](backend/providers.py).
 
+* [Mayura v1](https://docs.sarvam.ai/api-reference/text/translate-text) translates a maker’s description on request. Open Community, select a language and choose Translate for me, then Listen. The [listing route](backend/market.py) sends the description of an unsold listing, excluding private enquiries, photo, price and title. The [buyer view](frontend/src/Market.tsx) keeps the original visible. To reproduce, publish a fictional listing from My earnings in a separate browser profile on the same server.
 * [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api) transcribes up to 30 seconds of [mono browser audio](frontend/src/audio.ts). Review or edit the transcript before submitting. The server checks WAV size, rate and duration. It keeps no audio file.
 * [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions) uses V2 chat completions in JSON mode for three recommendations, a project with supplies and milestones, step help and a listing draft. [Pydantic schemas](backend/models.py) check the returned data. The model cannot open links or execute actions.
 * [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) reads recommendations, steps, guidance and payment education using language-specific voices. Native playback controls support pause and replay. Close stops playback. Text stays available after failure.
@@ -89,6 +100,7 @@ flowchart LR
  Browser[React and TypeScript] -->|same origin| API[FastAPI]
  API -->|hashed session ID| DB[(SQLite)]
  API -->|WAV| STT[Saaras]
+ API -->|public description| MT[Mayura v1]
  API -->|profile and question| LLM[Sarvam 105B]
  API -->|read aloud| TTS[Bulbul]
  API -->|test orders and capture checks| RZ[Razorpay test]

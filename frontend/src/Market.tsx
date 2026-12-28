@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import type { ReactNode } from "react";
+import type { Lang } from "./i18n";
 import type { Entry } from "./Earn";
 type Product = {
   id: string;
@@ -32,7 +34,55 @@ async function resize(file: File) {
   return canvas.toDataURL("image/jpeg", 0.75);
 }
 type T = Record<string, string>;
+function LocalListing({
+  id,
+  lang,
+  t,
+  read,
+}: {
+  id: string;
+  lang: Lang;
+  t: T;
+  read: (text: string) => ReactNode;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function translate() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await api("/" + id + "/translate?lang=" + lang, {});
+      setText(result.text);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div aria-live="polite">
+      {text ? (
+        <section className="mint">
+          <strong>{t.machineTranslation}</strong>
+          <p>{text}</p>
+          {read(text)}
+        </section>
+      ) : (
+        <>
+          <button disabled={busy} className="light" onClick={translate}>
+            {busy ? t.wait : t.translateListing}
+          </button>
+          {failed && <p>{t.translationFailed}</p>}
+        </>
+      )}
+    </div>
+  );
+}
 export function Market({
+  lang,
+  live,
+  read,
   t,
   seller,
   title,
@@ -40,6 +90,9 @@ export function Market({
   price,
   record,
 }: {
+  lang: Lang;
+  live: boolean;
+  read: (text: string) => ReactNode;
   t: T;
   seller: boolean;
   title: string;
@@ -249,6 +302,15 @@ export function Market({
               {p.title} · ₹{p.price / 100}
             </h3>
             <p>{p.details}</p>
+            {live && !p.sold && (
+              <LocalListing
+                key={p.id + lang}
+                id={p.id}
+                lang={lang}
+                t={t}
+                read={read}
+              />
+            )}
             {!!p.sold && <b>{t.sold}</b>}
             {!!p.mine ? (
               <div className="row">

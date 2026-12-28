@@ -5,7 +5,8 @@ from contextlib import closing, contextmanager
 from fastapi import APIRouter, Request, Response, HTTPException
 from PIL import Image
 from pydantic import Field
-from .models import Model, Text
+from .models import Model, Text, Lang
+from . import providers
 
 router = APIRouter(prefix="/api/market")
 
@@ -123,6 +124,18 @@ def photo(request: Request, pid: str):
         if not row:
             raise HTTPException(404)
         return Response(row[0], media_type="image/jpeg")
+
+
+@router.post("/{pid}/translate")
+async def translate_listing(request: Request, pid: str, lang: Lang):
+    # Read only publicly offered text. Never translate the private inquiry thread.
+    with session(request) as (db, _):
+        row = db.execute(
+            "select details from products where id=? and sold=0", (pid,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404)
+    return await providers.translate_listing(row["details"], lang)
 
 
 @router.post("/{pid}/ask")

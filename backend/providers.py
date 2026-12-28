@@ -86,6 +86,22 @@ async def speak(s: Speech):
     return audio
 
 
+async def translate_listing(details, lang):
+    result = await call(
+        "translate",
+        json={
+            "input": details,
+            "source_language_code": "auto",
+            "target_language_code": lang + "-IN",
+            "model": "mayura:v1",
+        },
+    )
+    text = result.get("translated_text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 2400:
+        raise HTTPException(502)
+    return {"text": text.strip()}
+
+
 async def assistant(a: Ask):
     schema, goal = {
         "navigate": (

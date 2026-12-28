@@ -158,3 +158,31 @@ def test_navigation_allowlist(client, monkeypatch):
     ]:
         result["actions"] = [bad]
         assert client.post("/api/assistant/message", json=query).status_code == 502
+
+
+def test_translate_public_listing_only(client, monkeypatch):
+    async def fake(route, **kwargs):
+        assert route == "translate"
+        assert kwargs["json"] == {
+            "model": "mayura:v1",
+            "source_language_code": "auto",
+            "target_language_code": "hi-IN",
+            "input": "Hand stitched",
+        }
+        return {"translated_text": "हाथ से सिला फूल"}
+
+    monkeypatch.setattr(p, "call", fake)
+    client.get("/api/state")
+    listing = client.post(
+        "/api/market",
+        json={
+            "title": "Flower",
+            "details": "Hand stitched",
+            "price": 35000,
+            "photo": "",
+        },
+    )
+    url = "/api/market/" + listing.json()["id"] + "/translate?lang="
+    assert client.post(url + "hi").json() == {"text": "हाथ से सिला फूल"}
+    assert client.post(url + "xx").status_code == 422
+    assert client.post("/api/market/absent/translate?lang=hi").status_code == 404

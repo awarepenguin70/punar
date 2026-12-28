@@ -1,3 +1,4 @@
+import personas from "./personas.json";
 import { practice, localResponse, recorded } from "./practice";
 import { localCommand } from "./i18n";
 import { renderedControls, usePointer, orient, ordinal, locate } from "./coach";
@@ -98,13 +99,28 @@ async function request(
 const json = async (path: string, data?: unknown) =>
   (await request(path, data)).json();
 const enc = encodeURIComponent;
+const voiceLabels: Record<string, string[]> = {
+  en: ["Connecting…", "Reconnecting…", "Mute", "Unmute", "Listening…"],
+  hi: ["जुड़ रहे हैं…", "फिर जुड़ रहे हैं…", "माइक बंद", "माइक चालू", "सुन रही हूँ…"],
+  kn: ["ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ…", "ಮರುಸಂಪರ್ಕ…", "ಮೈಕ್ ಆಫ್", "ಮೈಕ್ ಆನ್", "ಕೇಳುತ್ತಿದ್ದೇನೆ…"],
+  ta: ["இணைக்கிறது…", "மீண்டும் இணைக்கிறது…", "மைக் ஆஃப்", "மைக் ஆன்", "கேட்கிறேன்…"],
+  bn: ["সংযোগ হচ্ছে…", "আবার সংযোগ হচ্ছে…", "মাইক বন্ধ", "মাইক চালু", "শুনছি…"],
+  gu: ["જોડાઈ રહ્યું છે…", "ફરી જોડાઈ રહ્યું છે…", "માઇક બંધ", "માઇક ચાલુ", "સાંભળું છું…"],
+  ml: ["ബന്ധിപ്പിക്കുന്നു…", "വീണ്ടും ബന്ധിപ്പിക്കുന്നു…", "മൈക്ക് ഓഫ്", "മൈക്ക് ഓൺ", "കേൾക്കുന്നു…"],
+  mr: ["जोडत आहे…", "पुन्हा जोडत आहे…", "माइक बंद", "माइक चालू", "ऐकत आहे…"],
+  or: ["ଯୋଡ଼ୁଛି…", "ପୁଣି ଯୋଡ଼ୁଛି…", "ମାଇକ୍ ବନ୍ଦ", "ମାଇକ୍ ଚାଲୁ", "ଶୁଣୁଛି…"],
+  pa: ["ਜੁੜ ਰਿਹਾ ਹੈ…", "ਮੁੜ ਜੁੜ ਰਿਹਾ ਹੈ…", "ਮਾਈਕ ਬੰਦ", "ਮਾਈਕ ਚਾਲੂ", "ਸੁਣ ਰਹੀ ਹਾਂ…"],
+  te: ["కలుపుతోంది…", "మళ్లీ కలుపుతోంది…", "మైక్ ఆఫ్", "మైక్ ఆన్", "వింటున్నాను…"],
+};
 function App({
+  realtime,
   initial,
   live,
   inventory,
 }: {
   initial: State;
   live: boolean;
+  realtime: boolean;
   inventory: Store;
 }) {
   const [store, setStore] = useState(inventory),
@@ -333,7 +349,7 @@ function App({
       wait(false);
     }
   }
-  async function listen(text: string) {
+  async function listen(text: string, voiceId?: string) {
     silence();
     const recording = recorded(lang, text);
     if (recording) {
@@ -365,6 +381,7 @@ function App({
     const res = await request("/api/voice/synthesize", {
       lang,
       text: text.slice(0, 2350),
+      speaker: voiceId ?? speaker,
     });
     play(URL.createObjectURL(await res.blob()));
     if (startTime.current) {
@@ -1114,7 +1131,13 @@ function App({
   const greeting =
     screenHint() +
     (page === 6 && plan ? " " + t.askLesson : page === 4 ? " " + t.askKit : "");
+  const [chosen, chooseVoice] = useState<Record<string, string>>({});
+  const speaker = chosen[lang] ?? localStorage.getItem("speaker-" + lang) ?? "";
+  const [candidate, preview] = useState("");
+  useEffect(() => preview(speaker), [lang, speaker]);
   const chat = useConversation({
+    realtime,
+    speaker,
     live,
     lang,
     speed: access.speed,
@@ -1143,7 +1166,7 @@ function App({
           editCommand(true);
       }
     },
-    respond: async (words, signal) => {
+    respond: async (words, signal, begin) => {
       const plain = localCommand(words, lang)
         .trim()
         .toLowerCase()
@@ -1449,7 +1472,47 @@ function App({
       ) {
         try {
           const controls = renderedControls(page);
-          const help = await ask(
+          async function streamCoach(
+            task: string,
+            question: string,
+            context: string,
+          ) {
+            const response = await fetch("/api/assistant/message", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Punar": "1" },
+              signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
+              body: JSON.stringify({
+                task,
+                lang,
+                question: question.slice(0, 500),
+                context: context.slice(0, 500),
+                stream: true,
+              }),
+            });
+            if (!response.ok || !response.body) {
+              signal.throwIfAborted();
+              if (response.status === 429) throw Error("limit");
+              return ask(task, question, context);
+            }
+            const reader = response.body
+              .pipeThrough(new TextDecoderStream())
+              .getReader();
+            let buffer = "";
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) throw Error("incomplete");
+              buffer += value;
+              const lines = buffer.split("\n");
+              buffer = lines.pop()!;
+              for (const line of lines) {
+                signal.throwIfAborted();
+                const item = JSON.parse(line);
+                if (item.sentence) begin?.(item.sentence);
+                if (item.reply) return item;
+              }
+            }
+          }
+          const help = await (begin ? streamCoach : ask)(
             "coach",
             words,
             JSON.stringify({
@@ -1538,7 +1601,7 @@ function App({
             chat.active ? t.endChat : welcomeScreen ? t.speak : t.voiceNav
           }
           className={chat.active ? "red" : ""}
-          disabled={busy || paying || recording}
+          disabled={!chat.active && (busy || paying || recording)}
           aria-pressed={chat.active}
           onClick={navMic}
         >
@@ -1547,7 +1610,17 @@ function App({
         </button>
         {chat.active ? (
           <span role="status" className="chatPhase" data-phase={chat.phase}>
-            {live && chat.phase === "talking" ? t.interrupt : t[chat.phase]}
+            {chat.muted
+              ? voiceLabels[lang][2]
+              : realtime && chat.phase === "listening"
+                ? voiceLabels[lang][4]
+                : chat.phase === "connecting"
+                  ? voiceLabels[lang][0]
+                  : chat.phase === "reconnecting"
+                    ? voiceLabels[lang][1]
+                    : live && chat.phase === "talking"
+                      ? t.interrupt
+                      : t[chat.phase]}
           </span>
         ) : (
           !heard && !entry && <span>{busy ? t.wait : t.autoChat}</span>
@@ -1568,6 +1641,20 @@ function App({
           </button>
         )}
       </div>
+      {chat.active && realtime && (
+        <div className="liveTurn">
+          <button
+            className="light"
+            data-mute
+            aria-pressed={chat.muted}
+            onClick={chat.toggle}
+          >
+            <Mic />
+            {chat.muted ? voiceLabels[lang][3] : voiceLabels[lang][2]}
+          </button>
+          <span>{chat.partial}</span>
+        </div>
+      )}
       {entry && (
         <form
           className="navEntry"
@@ -1854,6 +1941,52 @@ function App({
               ))}
             </select>
           </label>
+          {live && realtime && (
+            <div className="voicePick">
+              <label>
+                Sarvam · {t.access}
+                <select
+                  value={candidate}
+                  onChange={(e) => preview(e.target.value)}
+                >
+                  <option value="">{t.regular}</option>
+                  {personas
+                    .filter((id) => {
+                      const tag = id.split("_")[1];
+                      return (
+                        tag === lang ||
+                        (tag === "enhi" && ["en", "hi"].includes(lang))
+                      );
+                    })
+                    .sort()
+                    .map((id) => (
+                      <option key={id} value={id}>
+                        {id.replaceAll("_", " ")}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <button
+                className="light"
+                disabled={busy}
+                onClick={() =>
+                  run(() => listen(greeting.slice(0, 125), candidate))
+                }
+              >
+                {t.listen}
+              </button>
+              <button
+                disabled={candidate === speaker}
+                onClick={() => {
+                  silence();
+                  localStorage.setItem("speaker-" + lang, candidate);
+                  chooseVoice({ ...chosen, [lang]: candidate });
+                }}
+              >
+                {t.voiceDone}
+              </button>
+            </div>
+          )}
           <p>{t.ease}</p>
         </div>
       </details>
@@ -2374,7 +2507,14 @@ const root = createRoot(document.getElementById("root")!);
 Promise.all([json("/api/state"), json("/health")])
   .then(async ([s, h]) => [s, h, await json("/api/shop")])
   .then(([s, h, inventory]) =>
-    root.render(<App initial={s} live={h.voice} inventory={inventory} />),
+    root.render(
+      <App
+        realtime={!!h.realtime}
+        initial={s}
+        live={h.voice}
+        inventory={inventory}
+      />,
+    ),
   )
   .catch(() =>
     root.render(

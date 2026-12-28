@@ -153,7 +153,8 @@ export function Market({
         </button>
       </div>
       <small>
-        {location.hostname === "punar-live.tastysunflower512.chatgpt.site"
+        {location.hostname.endsWith(".pages.dev") ||
+        location.hostname === "punar-live.tastysunflower512.chatgpt.site"
           ? t.visible
           : t.local}
       </small>

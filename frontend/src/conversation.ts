@@ -1,17 +1,25 @@
+import { converse } from "./realtime";
 import { recorded } from "./practice";
 import { useRef, useEffect, useState } from "react";
 import { capture } from "./voice";
 import { playAndListen } from "./duplex";
 import { localCommand, type Lang } from "./i18n";
 
-type Phase = "idle" | "listening" | "thinking" | "talking";
-type Options = {
+export type Phase =
+  "connecting" | "reconnecting" | "idle" | "listening" | "thinking" | "talking";
+export type Options = {
+  realtime: boolean;
+  speaker: string;
   live: boolean;
   speed: number;
   listenTime: () => number;
   lang: Lang;
   greeting: string;
-  respond: (words: string, signal: AbortSignal) => Promise<string>;
+  respond: (
+    words: string,
+    signal: AbortSignal,
+    begin?: (sentence: string) => void,
+  ) => Promise<string>;
   display: (text: string) => void;
   stopped: (reason: string) => void;
 };
@@ -73,12 +81,26 @@ function operation<T>(
 export function useConversation(options: Options) {
   const latest = useRef(options);
   latest.current = options;
+  const mic = useRef<MediaStream | null>(null);
   const active = useRef<AbortController | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [partial, caption] = useState("");
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
+  const toggle = () => {
+    mutedRef.current = !mutedRef.current;
+    setMuted(mutedRef.current);
+    mic.current
+      ?.getAudioTracks()
+      .forEach((t) => (t.enabled = !mutedRef.current));
+  };
   const stop = (reason = "") => {
     if (!active.current) return;
     const session = active.current;
     active.current = null;
+    mutedRef.current = false;
+    setMuted(false);
+    caption("");
     session.abort();
     setPhase("idle");
     latest.current.stopped(reason);
@@ -93,7 +115,9 @@ export function useConversation(options: Options) {
       if (
         el instanceof Element &&
         el.closest("button,select,input,textarea,summary,a") &&
-        !el.closest("[data-session],[data-video-controls],.undoVoice")
+        !el.closest(
+          "[data-session],[data-mute],[data-video-controls],.undoVoice",
+        )
       )
         stop();
     };
@@ -133,9 +157,28 @@ export function useConversation(options: Options) {
         await context.resume();
         signal.throwIfAborted();
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
         });
         signal.throwIfAborted();
+        if (latest.current.realtime) {
+          mic.current = stream;
+          const reason = await converse(
+            context,
+            stream,
+            signal,
+            () => latest.current,
+            setPhase,
+            caption,
+            exit,
+            () => mutedRef.current,
+          );
+          if (active.current === session) stop(reason);
+          return;
+        }
         stream.getAudioTracks().forEach((track) => (track.enabled = false));
       }
       let reply = latest.current.greeting;
@@ -259,8 +302,17 @@ export function useConversation(options: Options) {
     } finally {
       void context?.close();
       clearTimeout(timeout);
+      if (mic.current === stream) mic.current = null;
       release();
     }
   }
-  return { phase, start, stop, active: phase !== "idle" };
+  return {
+    phase,
+    start,
+    stop,
+    partial,
+    muted,
+    toggle,
+    active: phase !== "idle",
+  };
 }

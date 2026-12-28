@@ -1,0 +1,16 @@
+{
+  "name": "punar-sarvam-api",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "vars": { "PUBLIC_ORIGIN": "https://punar-sarvamaihackathon.pages.dev" },
+  "preview_urls": false,
+  "triggers": { "crons": ["17 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "punar-live",
+      "database_id": "1e1fcda2-3816-4cd7-a77b-1d9c30a5ee51",
+    },
+  ],
+}

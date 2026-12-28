@@ -1120,3 +1120,47 @@ mark {
   white-space: normal;
   padding: 4px 0;
 }
+.liveTurn,
+.voicePick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.liveTurn span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.voicePick label {
+  max-width: 100%;
+  min-width: 0;
+  flex: 1 1 13rem;
+}
+.voicePick select {
+  width: 100%;
+  max-width: 100%;
+  text-transform: capitalize;
+}
+.chatPhase[data-phase="talking"]::before,
+.chatPhase[data-phase="listening"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.72rem;
+  height: 0.72rem;
+  background: currentColor;
+  border-radius: 50%;
+  margin-inline-end: 0.45rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chatPhase[data-phase="talking"]::before {
+    animation: punarSpeak 0.65s ease-in-out infinite alternate;
+  }
+}
+@keyframes punarSpeak {
+  to {
+    transform: scale(1.35);
+    opacity: 0.6;
+  }
+}

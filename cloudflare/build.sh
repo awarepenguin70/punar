@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+(cd frontend && npx --no-install tsc && npx --no-install vite build)
+python -m hosted.build
+node hosted/test.mjs
+cp cloudflare/pages.js frontend/dist/_worker.js
+printf '%s' '{"version":1,"include":["/api/*","/health"],"exclude":[]}' > frontend/dist/_routes.json
+printf '%s\n' '/*' '  Permissions-Policy: microphone=(self), camera=()' '  X-Content-Type-Options: nosniff' '  Referrer-Policy: strict-origin-when-cross-origin' '  X-Frame-Options: DENY' > frontend/dist/_headers

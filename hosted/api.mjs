@@ -48,7 +48,7 @@ async function sarvam(env, route, payload, paise) {
   await reserve(env.DB, "lifetime", paise, MAX);
   const res = await fetch("https://api.sarvam.ai/" + route, {
     method: "POST",
-    redirect: "error",
+    redirect: "manual",
     headers: {
       "api-subscription-key": env.SARVAM_API_KEY,
       ...(form ? {} : { "Content-Type": "application/json" }),
@@ -57,6 +57,7 @@ async function sarvam(env, route, payload, paise) {
     signal: AbortSignal.timeout(route === "v2/systemone" ? 3500 : 45000),
   });
   check(res.ok, res.status === 402 || res.status === 429 ? 429 : 502);
+  if (payload.stream) return res;
   return res.json();
 }
 const locale = (l) => {
@@ -71,7 +72,7 @@ async function speech(env, b) {
     {
       model: "bulbul:v4-flash",
       language_code: locale(b.lang),
-      speaker: voices[b.lang],
+      speaker: persona(b.lang, b.speaker),
       text,
       output_audio_codec: "wav",
     },
@@ -211,6 +212,68 @@ async function assistant(env, b) {
   }
   const size = bytes(JSON.stringify(request));
   check(size < 16500);
+  if (task === "coach" && b.task === "coach" && b.stream === true) {
+    const begin = Date.now();
+    const res = await sarvam(
+      env,
+      "v2/chat/completions",
+      { ...request, stream: true },
+      Math.ceil((size + 1500) * 0.002 + request.max_tokens * 0.007) + 4,
+    );
+    // Bound and validate output before publishing the final visual cue.
+    let buffer = "",
+      content = "",
+      first = true,
+      previewed = false;
+    const transform = new TransformStream({
+      transform(chunk, controller) {
+        buffer += chunk;
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
+          const delta = JSON.parse(line.slice(5)).choices?.[0]?.delta?.content;
+          if (!delta) continue;
+          if (first) {
+            console.info(
+              JSON.stringify({
+                event: "llm_first_token",
+                ms: Date.now() - begin,
+              }),
+            );
+            first = false;
+          }
+          content += delta;
+          check(content.length < 4096);
+          if (!previewed) {
+            const match = content.match(
+              /"reply"\s*:\s*"([^"\\]{10,210}?[.!?।])\s/u,
+            );
+            if (match && !/https?:|www\./i.test(match[1])) {
+              controller.enqueue(
+                encoder.encode(JSON.stringify({ sentence: match[1] }) + "\n"),
+              );
+              previewed = true;
+            }
+          }
+        }
+      },
+      flush(controller) {
+        const cue = JSON.parse(content);
+        check(valid(cue, schema, schema));
+        controller.enqueue(encoder.encode(JSON.stringify(cue) + "\n"));
+      },
+    });
+    return new Response(
+      res.body.pipeThrough(new TextDecoderStream()).pipeThrough(transform),
+      {
+        headers: {
+          "Content-Type": "application/x-ndjson",
+          "Cache-Control": "no-store, no-transform",
+        },
+      },
+    );
+  }
   const attempt = async () => {
     const r = await sarvam(
       env,
@@ -322,7 +385,7 @@ async function resources(env, url) {
           new URLSearchParams(params),
         {
           headers: { "X-Goog-Api-Key": env.YOUTUBE_API_KEY },
-          redirect: "error",
+          redirect: "manual",
         },
       );
       check(response.ok, 503);
@@ -522,7 +585,11 @@ async function api(req, env, url) {
     path = url.pathname,
     method = req.method;
   if (path === "/health")
-    return ok({ ok: true, voice: !!env.SARVAM_API_KEY && (await credit(db)) });
+    return ok({
+      ok: true,
+      realtime: true,
+      voice: !!env.SARVAM_API_KEY && (await credit(db)),
+    });
   const write = method !== "GET";
   if (write)
     check(
@@ -538,6 +605,20 @@ async function api(req, env, url) {
   const sid = token || nextID() + nextID(),
     owner = await hash(sid);
   const query = (s, ...a) => sql(db, s, ...a);
+  if (write || path === "/api/voice/stream") {
+    const ip = req.headers.get("CF-Connecting-IP");
+    if (ip)
+      await reserve(
+        db,
+        "ip:" +
+          (await hash(ip)).slice(0, 20) +
+          ":" +
+          Math.floor(Date.now() / 60000),
+        1,
+        80,
+      );
+  }
+  if (path === "/api/voice/stream") return streamVoice(req, env, url, owner);
   if (path === "/api/state" && !write) {
     const row = await query(
       "SELECT data FROM sessions WHERE owner=?",
@@ -698,6 +779,7 @@ export default {
             { headers: { "Content-Type": file[0] } },
           )
         : await api(req, env, url);
+      if (res.status === 101) return res;
       res.headers.set("Cache-Control", "no-store");
       res.headers.set("X-Content-Type-Options", "nosniff");
       res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");

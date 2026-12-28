@@ -30,6 +30,7 @@ assets = {
 }
 data = dict(
     assets=assets,
+    personas=json.loads(Path("frontend/src/personas.json").read_text()),
     initial=models.State().model_dump(),
     prices=checkout.PRICES,
     voices=ast.literal_eval(
@@ -49,6 +50,7 @@ src = (
         + ";\n"
         for k, v in data.items()
     )
+    + (p / "stream.mjs").read_text()
     + (p / "api.mjs").read_text()
 )
 assert not any(

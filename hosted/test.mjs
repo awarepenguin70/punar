@@ -52,3 +52,36 @@ await test("state");
 await test("voice/synthesize", "POST", { text: "Hi", lang: "en" }, 429);
 assert.equal(calls, 1);
 console.log("Isolation, state and global cutoff passed");
+await test(
+  "voice/synthesize",
+  "POST",
+  { text: "Hi", lang: "en", speaker: "ishita_hi_ads" },
+  400,
+);
+await test("voice/stream?lang=en&kind=stt", "GET", undefined, 403);
+assert.equal(calls, 1);
+const ids = JSON.parse(
+  fs.readFileSync(
+    new URL("../frontend/src/personas.json", import.meta.url),
+    "utf8",
+  ),
+);
+assert.equal(new Set(ids).size, ids.length);
+for (const lang of [
+  "en",
+  "hi",
+  "kn",
+  "ta",
+  "te",
+  "pa",
+  "mr",
+  "or",
+  "gu",
+  "ml",
+  "bn",
+]) {
+  assert(ids.some((id) => id.split("_")[1] === lang));
+}
+console.log(
+  "Voice catalog, incompatible speakers and invalid upgrades checked",
+);

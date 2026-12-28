@@ -26,6 +26,7 @@ export function quick(raw: string): Action[] {
     .normalize("NFC")
     .toLowerCase()
     .trim()
+    .replace(/^please[, ]+/, "")
     .replace(/काट(?=\s*(खोल|दिखा|बंद))/g, "कार्ट")
     .replace(/\bcard(?=\s*$)/g, "cart")
     .replace(

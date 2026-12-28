@@ -3,7 +3,7 @@ import { useLayoutEffect } from "react";
 // Only point at controls actually rendered in this view. Never move keyboard focus.
 const targets: Record<string, string[]> = {
   explore: ["#craftList", ".hero h1"],
-  suggestion: [".suggestion h2"],
+  suggestion: [".suggestion h2", ".hero:has(.intake) h1"],
   lesson: [".guidedLesson h2", ".hero h1"],
   finish: [".instruction"],
   done: ["[data-done]"],

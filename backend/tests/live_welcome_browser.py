@@ -1,7 +1,7 @@
 """Opt-in real Sarvam audio test. Uses credits on the supplied Worker origin."""
 
 from pathlib import Path
-import httpx, wave, array, io, sys
+import httpx, wave, array, sys
 from playwright.sync_api import sync_playwright
 from tempfile import TemporaryDirectory
 
@@ -17,10 +17,10 @@ with wave.open(str(f), "wb") as w:
     w.setparams((1, 2, 48000, 0, "NONE", ""))
     for gap, text in [
         (6, "I want to learn rangoli."),
-        (10, "Yes, please."),
-        (9, "Done."),
-        (8, "Repeat."),
-        (6, "Stop."),
+        (8, "Floral designs on the floor."),
+        (10, "I already know basic dot patterns."),
+        (12, "Yes, please."),
+        (29, "Stop."),
     ]:
         a = root / (text + ".wav")
         if not a.exists():
@@ -73,24 +73,21 @@ with sync_playwright() as pw:
     p.on("websocket", ws)
     p.goto(base)
     p.locator("[data-session]").first.click(timeout=8000)
-    p.locator(".suggestion").wait_for(timeout=15000)
-    print(
-        "Preview",
-        p.locator(".suggestion").count(),
-        "lesson",
-        p.locator(".guidedLesson").count(),
-    )
-    assert (
-        p.locator(".suggestion").count() == 1 and not p.locator(".guidedLesson").count()
-    )
-    p.locator(".instruction").first.wait_for(timeout=18000)
-    print("first", p.locator(".instruction").all_inner_texts())
-    assert "Fold" in p.locator(".instruction").first.inner_text(timeout=2000)
-    p.locator(".instruction").filter(has_text="Draw").first.wait_for(timeout=18000)
-    assert "Draw" in p.locator(".instruction").first.inner_text()
-    p.locator('[data-session][aria-pressed="false"]').first.wait_for(timeout=26000)
-    print("ended", p.locator("[data-session]").first.get_attribute("aria-pressed"))
-    assert "rangoli" not in answers[0].lower() and answers[3] == answers[4]
+    p.locator(".intake").wait_for(timeout=17000)
+    assert not p.locator(".guidedLesson").count()
+    p.wait_for_timeout(1200)
+    assert "kind" in answers[1].lower() and "card" not in answers[1].lower()
+    p.locator(".intake").filter(has_text="floral").first.wait_for(timeout=17000)
+    p.locator(".intake button").filter(has_text="Start").wait_for(timeout=19000)
+    assert not p.locator(".guidedLesson").count()
+    assert "tried" in answers[2].lower()
+    p.locator(".guidedLesson").wait_for(timeout=44000)
+    p.locator('[data-session][aria-pressed="false"]').first.wait_for(timeout=39000)
+    assert "rangoli" not in answers[0].lower()
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    state = p.request.get(base + "/api/state").json()
+    print(state["profile"], state["plan"]["project"])
+    assert "floral" in state["profile"].lower() and "dot" in state["profile"].lower()
+    assert "card" not in state["plan"]["project"].lower()
     b.close()
 tmp.cleanup()

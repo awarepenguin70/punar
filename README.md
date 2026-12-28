@@ -12,7 +12,7 @@ A mother who spent years making time for her family may now have twenty minutes 
 
 ### Live demo
 
-Open the live link in Chrome, tap **Talk to punar** and allow microphone access. Say “I want to learn hand embroidery.” Try “I already have a needle” and “Open my cart.” Checkout is simulated. Listings are public, so leave out personal details. Keep the same browser and cookies to return to your progress.
+Open the live link in Chrome, tap **Talk to punar** and allow microphone access. Say “I want to learn rangoli.” Tell Punar what kind, for example “Floral designs on the floor,” and what you already know. Confirm the plan to start. Checkout is simulated. Listings are public. Keep the same browser and cookies to return to your progress.
 
 The hosted Worker uses server secrets, D1 and a Pages service binding. Sarvam calls share a one-time estimated ₹160 usage allowance and stop by 31 December 2026 at 00:00 UTC. The practice version below remains available independently.
 
@@ -24,7 +24,7 @@ The site runs without API credentials. Only the full server version has live Sar
 
 ### Try the interruption
 
-In Chrome, choose Hindi and tap the microphone once. Say “मुझे कढ़ाई सीखनी है।” Say yes to see supplies, then yes to add them. While Punar is speaking, say “मेरे पास पहले से ही सुई है।” The practice cart should change from ₹277 to ₹228. Say yes to hear the lesson and “हो गया” to continue. The current instruction resumes after a reload in the same browser. This path uses a server-side Sarvam key.
+In Chrome, choose Hindi and tap the microphone once. Say “मुझे कढ़ाई सीखनी है।” Answer the questions about your goal and prior experience. While Punar speaks, try “दोबारा” or “धीरे बोलो”.
 
 The recording uses synthetic learner speech through a test microphone, real Sarvam responses and a local practice cart. The final scene uses an example Community listing from a second browser session. No money changes hands. For another test, ask “Which button lets me watch someone do this?” during a lesson. [See the highlighted control](screenshots/voice-guide.png). The UI checks Sarvam 105B’s proposed target against rendered controls before pointing to it.
 
@@ -46,7 +46,7 @@ Without a Sarvam key, speech recognition uses the [browser speech API](https://d
 
 ## Hands-free lesson walkthrough
 
-- Say “find a hobby”, then “ten minutes” or “twenty minutes”. Say “another” to hear another option, or name a craft directly. The three built-in projects use illustrated lessons in all eleven languages. Other generated plans use text and voice.
+- Name a passion. Give your goal and experience separately or together, for example “I want to knit a scarf and I know the knit stitch.” Correct the details before agreeing to start. The initial conversation stays on this device until processing each turn. The Worker sends those details to Sarvam and saves the profile and project in D1 after confirmation. Abandoning an unfinished interview leaves the previous project intact.
 - Say “larger text”, “extra large”, “speak slowly”, “normal speed” or “faster”. The **Text & voice** menu offers the same controls. A language request such as “Hindi” switches the built-in lessons and the next voice turn.
 - Ask “how much will it cost?” or say “I already have a needle at home”. The quote and the kit cover the current step. Adding items is separate from ordering. Voice cannot make payments.
 - Say “wait” for up to two minutes of hands-free standby. **The mic stays on** and detected speech is sent for recognition. Say “resume” to hear the last prompt again or “stop” to release the mic. Browser speech recognition can end earlier depending on the device. A new session needs a tap.
@@ -76,9 +76,9 @@ Start Hand embroidery. “Add everything I need” quotes ₹277 in sample price
 
 1. Select a language. Under **Text & voice**, pick a Sarvam persona, tap **Listen** to preview and **Done** to save the choice for this language on this device.
 2. Tap **Talk to punar** once, allow microphone access and speak naturally. A pause ends the turn. Speak over a reply to interrupt. Mute pauses microphone transmission. End conversation closes the microphone and sockets.
-3. Try “I want to learn rangoli”. The voice guide previews a project and waits for your answer. Say “yes” to start, “done” to move on, or “repeat” to hear the current instruction again. Checkout is a simulation. Public listings and inbox data belong to this deployment. They are separate from the original server.
+3. Say “I want to learn rangoli”. Punar asks for the preferred style and prior experience before generating a lesson. Say “yes” to confirm, “done” to move on or “repeat” for the current instruction. The live card buttons also start this conversation. The separate practice build uses preset projects. Generated lessons have topic-specific searches and may not have a matching diagram or video.
 
-The live greeting is open-ended in all eleven languages. Bulbul uses a 0.88 pace for conversation. To check the complete voice flow with real APIs, run `python backend/tests/live_welcome_browser.py https://punar-sarvamaihackathon.pages.dev` in a Chrome and Playwright environment. It generates temporary learner audio, uses credits and checks the preview, confirmation, step progression, repeat and stop. Use the Worker build for this test. The FastAPI server and static practice page have separate fallback voice paths.
+The live greeting is open-ended in all eleven languages. Bulbul uses a 0.88 pace for conversation. To check the complete voice flow with real APIs, run `python backend/tests/live_welcome_browser.py https://punar-sarvamaihackathon.pages.dev` in a Chrome and Playwright environment. It generates temporary learner audio, uses credits and checks the two questions, confirmation, generated lesson, saved profile and stop. Use the Worker build for this test. The FastAPI server and static practice page have separate fallback voice paths. Run `node --experimental-strip-types hosted/learner.test.mjs` for offline checks of combined answers, topic switches and corrections.
 
 ### Voice and storage
 

@@ -85,12 +85,3 @@ for (const lang of [
 console.log(
   "Voice catalog, incompatible speakers and invalid upgrades checked",
 );
-// A request for floor rangoli must not open a greeting card, nor a different craft.
-const floor = await test("assistant/message", "POST", {
-  task: "welcome",
-  lang: "en",
-  question: "I want to make rangoli on the floor",
-  context: "Greeting",
-});
-assert.equal((await floor.json()).name, "Floor rangoli");
-assert.equal(calls, 1);

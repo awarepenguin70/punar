@@ -7,18 +7,12 @@ const lines: Record<Lang, string[]> = {
     "Shall we start together?",
     "Of course. What would you prefer?",
     "What would you like to learn or make?",
-    "Let’s try a rangoli card. You’ll need paper and a pencil.",
-    "We can practise a simple stitch with a needle, thread and scrap cloth.",
-    "We can grow mint in a small pot. You’ll need a pot and some soil.",
   ],
   hi: [
     "नमस्ते, मैं पुनर हूँ। आज मैं आपकी क्या मदद करूँ?",
     "साथ में शुरू करें?",
     "ठीक है। आपका क्या मन है?",
     "आप क्या सीखना या बनाना चाहेंगी?",
-    "हम कागज़ और पेंसिल से रंगोली का कार्ड बना सकते हैं।",
-    "हम कपड़े के टुकड़े पर एक आसान टाँका सीख सकते हैं।",
-    "हम गमले में पुदीना उगा सकते हैं।",
   ],
   kn: [
     "ನಮಸ್ಕಾರ, ನಾನು ಪುನರ್. ಇಂದು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?",
@@ -76,14 +70,12 @@ const lines: Record<Lang, string[]> = {
   ],
 };
 export function welcome(lang: Lang) {
-  const [hello, start, decline, clarify, rangoli, embroidery, garden] =
-    lines[lang];
+  const [hello, start, decline, clarify] = lines[lang];
   return {
     hello,
     start,
     decline,
     clarify,
-    preview: [embroidery, garden, rangoli],
   };
 }
 export const accepts =

@@ -1164,3 +1164,24 @@ mark {
     opacity: 0.6;
   }
 }
+.hero:has(.intake) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.intake {
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+.intake form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
+.intake input {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.intake button {
+  margin-inline-end: 0.5rem;
+}

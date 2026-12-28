@@ -1,3 +1,4 @@
+import * as learner from "./learner";
 import { welcome, accepts, declines } from "./welcome";
 import personas from "./personas.json";
 import { practice, localResponse, recorded } from "./practice";
@@ -168,7 +169,9 @@ function App({
     document.documentElement.dataset.size = String(access.size);
     if (player.current) player.current.playbackRate = access.speed;
   }, [access, audio]);
-  const presetIndex = cards.findIndex((c) => c.plan.project === plan?.project);
+  const presetIndex = s.profile.startsWith('{"passion":')
+    ? -1
+    : cards.findIndex((c) => c.plan.project === plan?.project);
   const bookmark = JSON.stringify([
     presetIndex < 0 ? plan?.project : presetIndex,
     next,
@@ -1059,41 +1062,163 @@ function App({
     setWaiting(value);
   }
   const guideVoice = welcome(lang);
-  type Offer = { hobby: Hobby; plan?: Plan; profile: string };
-  const [offer, setOffer] = useState<Offer | null>(null);
-  const previewProject = (offer: Offer, description: string) => {
-    setOffer(offer);
-    proposed.current = "preview";
-    return (lastReply.current = description + " " + guideVoice.start);
+  const [profileDraft, editProfile] = useState(learner.empty);
+  const [candidateKind, setCandidateKind] = useState("");
+  const [pendingQuestion, setQuestion] = useState("");
+  const [typedAnswer, typeAnswer] = useState("");
+  const interviewing =
+    !!(profileDraft.passion || pendingQuestion) &&
+    page === 0 &&
+    !mode &&
+    !s.choices;
+  const readyToStart = learner.stage(profileDraft) === "ready";
+  const resetInterview = () => {
+    editProfile(learner.empty);
+    setCandidateKind("");
+    setQuestion("");
+    typeAnswer("");
   };
-  async function startOffer(candidate: Offer, signal: AbortSignal) {
-    const { hobby, profile } = candidate;
-    let result: Plan;
+  function describe(profile: learner.Learner) {
+    return learner.stage(profile) === "ready"
+      ? learner.summary(profile, lang) +
+          " " +
+          (plan ? t.replace : guideVoice.start)
+      : learner.question(profile, lang);
+  }
+  function promptLearner(profile: learner.Learner, prompt = describe(profile)) {
+    editProfile(profile);
+    setQuestion(prompt);
+    typeAnswer("");
+    proposed.current = "interview";
+    return (lastReply.current = prompt);
+  }
+  async function startProfile(signal: AbortSignal) {
+    const profile = JSON.stringify(profileDraft);
+    const name = profileDraft.passion + " · " + profileDraft.kind;
+    explain(learner.preparing(lang));
     try {
-      result = candidate.plan ?? (await ask("plan", hobby.name, profile));
+      const result: Plan = await ask("plan", name, profile);
       signal.throwIfAborted();
+      if (
+        result.project.trim().toLowerCase() ===
+        profileDraft.passion.toLowerCase()
+      )
+        result.project = name;
+      const hobby: Hobby = {
+        name: profileDraft.passion,
+        why: result.reply,
+        level: profileDraft.experience,
+        start: result.steps[0].needs,
+        idea: result.business,
+        query: result.steps[0].query,
+        time: result.steps[0].minutes + " " + t.min,
+      };
+      resetInterview();
+      clear();
+      history.current.push(page);
+      update({
+        profile,
+        page: 1,
+        plan: result,
+        hobby,
+        choices: null,
+        done: [],
+        items: result.supplies.map(() => "need"),
+        description: "",
+      });
+      remember(s);
+      proposed.current = "finish";
+      const first = tasks(result.steps[0])[0] || result.steps[0].instruction;
+      return (lastReply.current = first + " " + t.coachDone);
     } catch {
       signal.throwIfAborted();
-      proposed.current = "preview";
-      return (lastReply.current = t.tryAgain + " " + guideVoice.start);
+      return promptLearner(profileDraft, t.tryAgain + " " + guideVoice.start);
     }
-    setOffer(null);
-    clear();
-    history.current.push(page);
-    update({
-      profile,
-      page: 1,
-      plan: result,
-      hobby,
-      choices: null,
-      done: [],
-      items: result.supplies.map(() => "need"),
-      description: "",
+  }
+  async function interview(words: string, signal: AbortSignal) {
+    const plain = learner.clean(localCommand(words, lang)).toLowerCase();
+    const stage = learner.stage(profileDraft);
+    const yes =
+      accepts.test(plain) ||
+      isResume.test(plain) ||
+      /^(start it|let.s do that|yes,? (i.m ready|let.s start|go ahead)|okay,? let.s start|शुरू करें|हाँ शुरू करो)$/.test(
+        plain,
+      );
+    if (/^(repeat|again|say that again|दोबारा|फिर से|ಮತ್ತೆ|மீண்டும்)$/.test(plain))
+      return lastReply.current;
+    if (yes && stage === "ready" && !candidateKind) return startProfile(signal);
+    if (yes && candidateKind) {
+      setCandidateKind("");
+      return promptLearner({ ...profileDraft, kind: candidateKind });
+    }
+    if (declines.test(plain)) {
+      if (
+        stage === "experience" &&
+        /^(no|nope|नहीं|ಇಲ್ಲ|இல்லை|না|ના|ഇല്ല|नाही|ନା|ਨਹੀਂ|కాదు)$/.test(plain)
+      )
+        return promptLearner({ ...profileDraft, experience: words });
+      setCandidateKind("");
+      return promptLearner({ ...profileDraft, kind: "" }, guideVoice.decline);
+    }
+    if (yes)
+      return promptLearner(profileDraft, pendingQuestion || guideVoice.clarify);
+    const name = learner.justPassion(words);
+    if (name && name.toLowerCase() === profileDraft.passion.toLowerCase())
+      return promptLearner(profileDraft);
+    if (name) {
+      setCandidateKind("");
+      return promptLearner({ ...learner.empty, passion: name });
+    }
+    try {
+      const answer: learner.Answer = await ask(
+        "welcome",
+        words,
+        JSON.stringify({
+          ...profileDraft,
+          missing: stage,
+          last: pendingQuestion.slice(0, 100),
+        }),
+      );
+      signal.throwIfAborted();
+      setCandidateKind("");
+      if (answer.intent === "question" || answer.intent === "suggest") {
+        if (answer.intent === "suggest" && stage === "kind")
+          setCandidateKind(answer.reply.slice(0, 110));
+        return promptLearner(
+          profileDraft,
+          answer.reply || pendingQuestion || guideVoice.clarify,
+        );
+      }
+      const next = learner.merge(profileDraft, answer, words);
+      if (!next.passion) return promptLearner(profileDraft, guideVoice.clarify);
+      return promptLearner(next);
+    } catch {
+      signal.throwIfAborted();
+      return promptLearner(
+        profileDraft,
+        t.tryAgain + " " + (pendingQuestion || guideVoice.clarify),
+      );
+    }
+  }
+  function answerByText(text: string) {
+    run(async () => {
+      const reply = await interview(text, new AbortController().signal);
+      if (readyToStart && accepts.test(learner.clean(text).toLowerCase()))
+        explain(reply);
+      else explain("");
     });
-    remember(s);
-    proposed.current = "finish";
-    const first = tasks(result.steps[0])[0] || result.steps[0].instruction;
-    return (lastReply.current = first + " " + t.coachDone);
+  }
+  function startFromCard(h: Hobby) {
+    if (!live || !realtime) {
+      choose(h);
+      return;
+    }
+    clear();
+    setCandidateKind("");
+    editCommand(false);
+    if (s.choices) update({ choices: null });
+    promptLearner({ ...learner.empty, passion: h.name });
+    window.scrollTo(0, 0);
   }
   const discovery = useRef(0);
   const [suggestion, suggest] = useState(-1);
@@ -1166,16 +1291,21 @@ function App({
     if (page === 3) return "price";
     if (page === 2) return "community";
     if (proposed.current === "suggestion") return "suggestion";
-    if (page === 0) return plan ? "lesson" : offer ? "suggestion" : "";
+    if (page === 0) return interviewing ? "suggestion" : plan ? "lesson" : "";
     if (proposed.current === "cart") return "cart";
     if (proposed.current === "all") return "all";
     if (page === 4 || proposed.current === "supplies") return "supplies";
     if (proposed.current === "finish") return "finish";
     return "lesson";
   }
-  const greeting =
-    screenHint() +
-    (page === 6 && plan ? " " + t.askLesson : page === 4 ? " " + t.askKit : "");
+  const greeting = interviewing
+    ? pendingQuestion
+    : screenHint() +
+      (page === 6 && plan
+        ? " " + t.askLesson
+        : page === 4
+          ? " " + t.askKit
+          : "");
   const [chosen, chooseVoice] = useState<Record<string, string>>({});
   const speaker = chosen[lang] ?? localStorage.getItem("speaker-" + lang) ?? "";
   const [candidate, preview] = useState("");
@@ -1199,7 +1329,6 @@ function App({
     greeting,
     display: (message) => explain(message),
     stopped: (reason) => {
-      setOffer(null);
       pointTo("");
       if (videoRef.current?.opened()) videoRef.current.execute("pause");
       standby(false);
@@ -1220,6 +1349,60 @@ function App({
       const last = proposed.current;
       pointTo("");
       transcript(words);
+      if (
+        live &&
+        realtime &&
+        plan &&
+        page !== 0 &&
+        !waitingRef.current &&
+        !videoCommand(plain, false) &&
+        (/^(i want to learn |i.d like to learn |teach me |learn |मुझे .*सीख)/.test(
+          plain,
+        ) ||
+          learner.justPassion(words))
+      ) {
+        go(0);
+        return interview(words, signal);
+      }
+      if (
+        realtime &&
+        live &&
+        page === 0 &&
+        (!plan ||
+          interviewing ||
+          learner.justPassion(words) ||
+          /learn |teach me |सीख|ಕಲಿ|கற்க/.test(plain)) &&
+        !s.choices &&
+        !mode &&
+        !waitingRef.current &&
+        !isWait.test(plain) &&
+        !languageRequest(plain) &&
+        !videoCommand(plain, false)
+      ) {
+        const action = quick(plain)[0]?.action;
+        const commandOnly =
+          action &&
+          [
+            "cart",
+            "community",
+            "earn",
+            "close",
+            "undo",
+            "back",
+            "home",
+            "add",
+            "remove",
+          ].includes(action);
+        if (commandOnly && !/learn|teach me|want to try|सीख|ಕಲಿ|கற்க/.test(plain))
+          resetInterview();
+        else if (
+          !/^(speak |talk |read |go )?(slower|slowly|faster|slow down|normal speed|larger text|धीरे बोलो)$/i.test(
+            plain,
+          )
+        ) {
+          return interview(words, signal);
+        }
+      }
       if (!waitingRef.current) {
         const focused = products.find(
           (p) => point === "item-" + p.id && locate(point),
@@ -1284,7 +1467,7 @@ function App({
           const el = locate(key);
           const label = el?.innerText.trim();
           pointTo(el ? key : "");
-          if (offer && page === 0) return lastReply.current;
+          if (interviewing && page === 0) return lastReply.current;
           if (el && ["done", "video", "review", "all"].includes(key)) {
             proposed.current =
               key === "all" ? "all" : key === "done" ? "finish" : "";
@@ -1403,98 +1586,10 @@ function App({
         changeLanguage(language);
         const tr = labels(language);
         proposed.current = plan ? "lesson" : "";
-        setOffer(null);
+        resetInterview();
         return (lastReply.current = plan
           ? tr.resumeChat
           : welcome(language).hello);
-      }
-      if (realtime && page === 0 && !plan && !s.choices && !mode) {
-        const normalized = localCommand(words, lang)
-          .toLowerCase()
-          .trim()
-          .replace(/[।.!?,]+$/g, "");
-        if (
-          offer &&
-          last === "preview" &&
-          (accepts.test(plain) || isResume.test(plain))
-        ) {
-          return startOffer(offer, signal);
-        }
-        if (declines.test(plain)) {
-          setOffer(null);
-          proposed.current = "";
-          return (lastReply.current = guideVoice.decline);
-        }
-        if (
-          /^(repeat|again|say that again|दोबारा|फिर से|ಮತ್ತೆ|மீண்டும்)$/.test(plain)
-        )
-          return lastReply.current;
-        if (
-          offer &&
-          /^(start it|let.s do that|yes,? (i.m ready|let.s start|go ahead)|okay,? let.s start|शुरू करें|हाँ शुरू करो)$/.test(
-            plain,
-          )
-        )
-          return startOffer(offer, signal);
-        const direct = quick(normalized)[0]?.action;
-        const named = cards.findIndex(
-          (c) => c.hobby.name.toLowerCase() === normalized,
-        );
-        const index = named >= 0 ? named : hobbies.indexOf(direct);
-        const simple =
-          /^(?:(?:i (?:want|would like) to |i.d like to |please )?(?:learn |try |teach me |start )?(?:hand |balcony )?(?:rangoli|gardening|garden|embroidery)|रंगोली|कढ़ाई|बागवानी)$/i.test(
-            normalized,
-          );
-        if (index >= 0 && (named >= 0 || simple)) {
-          const c = cards[index];
-          return previewProject(
-            { ...c, profile: words.slice(0, 500) },
-            guideVoice.preview[index] || c.plan.project + ". " + c.hobby.why,
-          );
-        }
-        if (
-          !direct ||
-          hobbies.includes(direct) ||
-          direct === "create" ||
-          direct === "unknown" ||
-          direct === "supplies" ||
-          direct === "read" ||
-          direct === "lesson"
-        ) {
-          try {
-            const answer = await ask(
-              "welcome",
-              words,
-              JSON.stringify({
-                project: offer?.hobby.name,
-                previous: lastReply.current.slice(0, 200),
-              }),
-            );
-            signal.throwIfAborted();
-            if (answer.topic === "question") {
-              proposed.current = offer ? "preview" : "";
-              return (lastReply.current = answer.reply);
-            }
-            const card = cards[hobbies.indexOf(answer.topic)];
-            const hobby = card?.hobby ?? {
-              name: answer.name,
-              why: answer.reply,
-              level: t.begin,
-              start: answer.name,
-              idea: answer.reply,
-              query: answer.name,
-              time: t.begin,
-            };
-            return previewProject(
-              { hobby, plan: card?.plan, profile: words.slice(0, 500) },
-              answer.reply,
-            );
-          } catch {
-            signal.throwIfAborted();
-            return (lastReply.current = guideVoice.clarify);
-          }
-        }
-        setOffer(null);
       }
       if (isDiscover.test(plain)) {
         if (page !== 0 || s.choices) {
@@ -1728,10 +1823,11 @@ function App({
     editCommand(false);
     fail(false);
     lastReply.current = greeting;
-    proposed.current = screenPrompt();
+    proposed.current = interviewing ? "interview" : screenPrompt();
     void chat.start();
   };
   const welcomeScreen =
+    !interviewing &&
     (page === 0 || (page === 1 && !plan)) &&
     !mode &&
     !s.choices &&
@@ -1777,7 +1873,7 @@ function App({
             disabled={locked}
             onClick={() => {
               silence();
-              write(heard);
+              write(interviewing ? "" : heard);
               editCommand(!entry);
             }}
             aria-label={t.typeCommand}
@@ -1806,7 +1902,24 @@ function App({
           className="navEntry"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => navigate(draft));
+            if (
+              live &&
+              realtime &&
+              page === 0 &&
+              (!plan ||
+                interviewing ||
+                learner.justPassion(draft) ||
+                /learn |teach me |सीख|ಕಲಿ|கற்க/.test(draft.toLowerCase())) &&
+              !mode &&
+              !s.choices &&
+              !["cart", "community", "earn", "add", "remove"].includes(
+                quick(draft)[0]?.action,
+              )
+            ) {
+              editCommand(false);
+              write("");
+              answerByText(draft);
+            } else run(() => navigate(draft));
           }}
         >
           <input
@@ -2191,10 +2304,18 @@ function App({
               {!mode && !s.choices && (
                 <section className="hero">
                   <div>
-                    <strong>{plan ? t.welcome : t.hello}</strong>
-                    <h1>{plan ? plan.project : t.ask}</h1>
+                    <strong>
+                      {plan && !interviewing ? t.welcome : t.hello}
+                    </strong>
+                    <h1>
+                      {plan && !interviewing
+                        ? plan.project
+                        : interviewing
+                          ? profileDraft.passion || t.ask
+                          : t.ask}
+                    </h1>
                     {welcomeScreen && navigatorBar}
-                    {plan ? (
+                    {plan && !interviewing ? (
                       <>
                         {progress}
                         {lastDone && (
@@ -2226,18 +2347,54 @@ function App({
                       </>
                     ) : (
                       <>
-                        {offer && (
-                          <div className="suggestion">
-                            <h2>{offer.plan?.project || offer.hobby.name}</h2>
-                            <p>{offer.hobby.why}</p>
+                        {interviewing && (
+                          <div className="suggestion intake">
+                            {profileDraft.kind && <p>{profileDraft.kind}</p>}
+                            {profileDraft.experience && (
+                              <p>{profileDraft.experience}</p>
+                            )}
+                            {profileDraft.constraints && (
+                              <p>{profileDraft.constraints}</p>
+                            )}
+                            {!chat.active && (
+                              <p role="status">{pendingQuestion}</p>
+                            )}
+                            {readyToStart && (
+                              <button onClick={() => answerByText("yes")}>
+                                {t.start}
+                              </button>
+                            )}
+                            {!chat.active && !entry && (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  answerByText(typedAnswer);
+                                }}
+                              >
+                                <input
+                                  aria-label={pendingQuestion}
+                                  maxLength={240}
+                                  value={typedAnswer}
+                                  onChange={(e) => typeAnswer(e.target.value)}
+                                />
+                                <button disabled={!typedAnswer.trim()}>
+                                  {t.more}
+                                </button>
+                              </form>
+                            )}
                             <button
-                              onClick={() => choose(offer.hobby, offer.profile)}
+                              className="light"
+                              onClick={() => {
+                                resetInterview();
+                                transcript("");
+                                explain("");
+                              }}
                             >
-                              {t.start}
+                              {t.close}
                             </button>
                           </div>
                         )}
-                        {!chat.active && suggestion < 0 && (
+                        {!interviewing && !chat.active && suggestion < 0 && (
                           <p>{t.startVoice}</p>
                         )}
                         {suggestion >= 0 && (
@@ -2254,15 +2411,17 @@ function App({
                             </button>
                           </div>
                         )}
-                        <div className="row">
-                          <button
-                            className="light"
-                            onClick={() => show("intro")}
-                          >
-                            <Keyboard />
-                            {t.type}
-                          </button>
-                        </div>
+                        {!interviewing && (
+                          <div className="row">
+                            <button
+                              className="light"
+                              onClick={() => show("intro")}
+                            >
+                              <Keyboard />
+                              {t.type}
+                            </button>
+                          </div>
+                        )}
                       </>
                     )}
                     {!plan && (
@@ -2275,40 +2434,47 @@ function App({
                       <small>{EngineClass ? t.browser : t.unavailable}</small>
                     )}
                   </div>
-                  <div className="heroart">
-                    <Art
-                      i={
-                        cards.find(
-                          (c) =>
-                            c.hobby.name === (offer?.hobby.name ?? hobby?.name),
-                        )?.i ?? 0
-                      }
-                    />
-                  </div>
+                  {!interviewing && (
+                    <div className="heroart">
+                      <Art
+                        i={
+                          cards.find(
+                            (c) =>
+                              c.hobby.name ===
+                              (profileDraft.passion || hobby?.name),
+                          )?.i ?? 0
+                        }
+                      />
+                    </div>
+                  )}
                 </section>
               )}
-              {plan && actions}
-              {!plan && !mode && !s.choices && !chat.active && (
-                <div className="pathChoices">
-                  <button onClick={() => show("intro")}>
-                    <Flower2 />
-                    {t.discover}
-                  </button>
-                  <button
-                    onClick={() =>
-                      document.getElementById("craftList")?.focus()
-                    }
-                  >
-                    <BookOpen />
-                    {t.learn}
-                  </button>
-                  <button onClick={() => go(3)}>
-                    <ShoppingBag />
-                    {t.store}
-                  </button>
-                </div>
-              )}
-              {!mode && (
+              {plan && !interviewing && actions}
+              {!interviewing &&
+                !plan &&
+                !mode &&
+                !s.choices &&
+                !chat.active && (
+                  <div className="pathChoices">
+                    <button onClick={() => show("intro")}>
+                      <Flower2 />
+                      {t.discover}
+                    </button>
+                    <button
+                      onClick={() =>
+                        document.getElementById("craftList")?.focus()
+                      }
+                    >
+                      <BookOpen />
+                      {t.learn}
+                    </button>
+                    <button onClick={() => go(3)}>
+                      <ShoppingBag />
+                      {t.store}
+                    </button>
+                  </div>
+                )}
+              {!mode && !interviewing && (
                 <>
                   <div className="row spread">
                     <h2 id="craftList" tabIndex={-1}>
@@ -2361,7 +2527,10 @@ function App({
                             </a>
                             {read(h.name + ". " + h.why + " " + h.start)}
                           </details>
-                          <button className="light" onClick={() => choose(h)}>
+                          <button
+                            className="light"
+                            onClick={() => startFromCard(h)}
+                          >
                             {t.start}
                             <ArrowRight />
                           </button>

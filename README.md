@@ -4,11 +4,17 @@
 
 **Rahul Prasad** · Team **Solo** · Discord **awarepenguin70** · [Twitter / X @awarepenguin70](https://x.com/awarepenguin70)
 
-[**Try Punar in your browser**](https://awarepenguin70.github.io/punar/) · [Language guide](#language-guide) · [Six Sarvam integrations](#built-with-sarvam) · [Tests](#tests)
+[**Try Punar with live Sarvam voice**](https://punar-live.tastysunflower512.chatgpt.site) · [Practice version](https://awarepenguin70.github.io/punar/) · [Language guide](#language-guide) · [Six Sarvam integrations](#built-with-sarvam) · [Tests](#tests)
 
 A mother who spent years making time for her family may now have twenty minutes to herself. Finding a tutorial, remembering which materials she owns and picking up yesterday’s stitch can take longer than that. Punar puts those steps in one place. A finished gift is a complete outcome. Selling it is optional.
 
 **Learn a New Skill** · [Watch the Hindi walkthrough](demo/Punar-Hindi.mp4) · [English captions](demo/Punar-Hindi.en.srt) · [15-second sample](demo/Punar-Checkpoint-2.mp4)
+
+### Live demo
+
+Open the live link in Chrome, tap **Talk to punar** and allow microphone access. Say “I want to learn hand embroidery.” Try “I already have a needle” and “Open my cart.” Checkout is simulated. Listings are public, so leave out personal details. Keep the same browser and cookies to return to your progress.
+
+The hosted Worker uses server secrets, D1 and object storage. Sarvam calls share a one-time estimated ₹160 usage allowance and stop by 31 December 2026 at 00:00 UTC. The practice version below remains available independently.
 
 ### Public practice site
 
@@ -199,3 +205,7 @@ python -m http.server 8208 --bind 127.0.0.1 --directory /tmp/punar-site
 ```
 
 Run `python backend/tests/pages_browser.py` in a second terminal. The packaging script checks the release file list and scans the output against locally configured secrets. Keep all credentials and server databases outside the site directory.
+
+### Hosted backend source
+
+After building the full frontend and installing the Python dependencies above, run `python -m hosted.build` from the repository root and then `node hosted/test.mjs` with Node 24. The test uses SQLite and simulated Sarvam responses. The generated `hosted/index.mjs` is the Worker entry point. Bind D1 as `DB`, apply the migration in `hosted/drizzle` once and bind R2 as `BUCKET`. Configure the two provider keys as server secrets. Never reset the usage ledger when updating code. The estimate is per database and does not track other applications on the same account.

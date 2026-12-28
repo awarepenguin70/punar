@@ -152,7 +152,11 @@ export function Market({
           {t.refresh}
         </button>
       </div>
-      <small>{t.local}</small>
+      <small>
+        {location.hostname === "punar-live.tastysunflower512.chatgpt.site"
+          ? t.visible
+          : t.local}
+      </small>
       <div role="status">{busy ? t.wait : msg}</div>
       <fieldset disabled={busy}>
         {seller && !open && (

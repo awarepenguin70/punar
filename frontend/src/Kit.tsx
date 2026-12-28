@@ -106,7 +106,7 @@ export function Kit({
         const x = plan.supplies[i],
           p = findItem(x.name);
         return (
-          <div className="supply" key={i}>
+          <div className="supply" data-product={p?.id} key={i}>
             <div className="skurow">
               {p && <ProductImage id={p.id} />}
               <div>

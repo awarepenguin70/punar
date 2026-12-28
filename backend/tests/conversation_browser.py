@@ -1,11 +1,12 @@
 """A single tap should sustain multiple turns with fresh project and cart state."""
 
-from playwright.sync_api import sync_playwright, expect
 import os
+
+from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel=os.getenv("CHROME_CHANNEL", "chrome") or None)
-    p = b.new_page(viewport=dict(width=390, height=844))
+    p = b.new_page(viewport={"width": 390, "height": 844})
     p.set_default_timeout(5500)
     p.add_init_script("""window.starts=0;window.prompts=[];window.overlap=false;
  window.speechSynthesis.speak=u=>{window.saying=true;window.prompts.push(u.text);setTimeout(()=>{window.saying=false;u.onend?.()},100)};
@@ -74,5 +75,22 @@ with sync_playwright() as pw:
     p.evaluate("window.answer('')")
     start.wait_for()
     expect(p.locator(".status")).to_contain_text("turned off")
+    start.click()
+    reply("teach me embroidery")
+    reply("yes")
+    reply("show supplies")
+    reply("where is the needle")
+    ready()
+    expect(p.locator("[data-pointed]")).to_have_attribute("data-product", "needle")
+    reply("I already have it")
+    ready()
+    expect(p.locator(".cartButton")).to_contain_text("(2)")
+    reply("open lesson")
+    reply("where is the done button")
+    ready()
+    expect(p.locator("[data-done]")).to_have_attribute("data-pointed", "true")
+    reply("stop")
+    start.wait_for()
+    expect(p.locator("[data-pointed]")).to_have_count(0)
     b.close()
     print("Continuous conversation, follow-ups, replay and cancellation passed")

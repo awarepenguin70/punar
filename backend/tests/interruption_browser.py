@@ -44,10 +44,10 @@ with sync_playwright() as pw:
       await ctx.resume();
       const feed=ctx.createMediaStreamDestination();
       window.track=feed.stream.getAudioTracks()[0];
-      window.tone=frequency=>{
+      window.tone=(frequency,level=1)=>{
         const osc=ctx.createOscillator();
         osc.frequency.value=frequency;
-        osc.connect(feed);
+        const gain=ctx.createGain();gain.gain.value=level;osc.connect(gain).connect(feed);
         osc.start();osc.stop(ctx.currentTime+.55)
       };
       return feed.stream
@@ -66,10 +66,22 @@ with sync_playwright() as pw:
         if i == 4:
             expect(p.locator(".cartButton")).to_contain_text("(2)")
             expect(p.locator(".status")).to_contain_text("₹228")
-        p.evaluate("tone(347)")
-        p.locator("[data-phase=listening]").wait_for(timeout=1400)
+        p.evaluate("tone(347,0.017)")
+        p.locator("[data-phase=listening]").wait_for(timeout=800)
         p.locator("[data-phase=listening]").wait_for(state="detached")
     p.locator("[data-session][aria-pressed=false]").wait_for()
     assert p.evaluate("calls===1 && track.readyState==='ended'")
+    # Speech during synthesis must cancel the pending reply.
+    p.unroute("**/api/voice/synthesize")
+    p.unroute("**/api/voice/transcribe*")
+    pending = []
+    p.route("**/api/voice/synthesize", lambda r: pending.append(r))
+    p.route("**/api/voice/transcribe*", lambda r: r.fulfill(json={"text": "stop"}))
+    with p.expect_request("**/api/voice/synthesize"):
+        p.locator("[data-session][aria-pressed=false]").click()
+    p.evaluate("tone(347,0.017)")
+    p.locator("[data-phase=listening]").wait_for(timeout=850)
+    p.locator("[data-session][aria-pressed=false]").wait_for()
+    assert pending and p.evaluate("track.readyState==='ended'")
     browser.close()
     print("Interruption, echo, cart and stop passed")

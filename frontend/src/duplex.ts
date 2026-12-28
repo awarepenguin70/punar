@@ -22,7 +22,8 @@ function echo(input: Float32Array, output: Float32Array, position: number) {
 export function playAndListen(
   ctx: AudioContext,
   stream: MediaStream,
-  audio: AudioBuffer,
+  audio: Promise<AudioBuffer>,
+  cancelSpeech: () => void,
   speed: number,
   quietMs: number,
   phase: (s: "talking" | "listening") => void,
@@ -30,22 +31,34 @@ export function playAndListen(
   fail: () => void,
 ) {
   const speaker = ctx.createBufferSource();
-  speaker.buffer = audio;
+  const volume = ctx.createGain();
+  let reference: Float32Array = new Float32Array(0),
+    disposed = false,
+    start = 0,
+    pending = true;
   speaker.playbackRate.value = speed;
-  // Echo comparison runs on the same timeline as the rate-adjusted output.
-  const original = audio.getChannelData(0);
-  const reference =
-    speed === 1
-      ? original
-      : new Float32Array(Math.floor(original.length / speed));
-  if (speed !== 1)
-    for (let i = 0; i < reference.length; i++) {
-      const k = i * speed,
-        j = Math.floor(k);
-      reference[i] =
-        original[j] +
-        ((original[j + 1] ?? original[j]) - original[j]) * (k - j);
-    }
+  audio
+    .then((buffer) => {
+      if (disposed || started) return;
+      speaker.buffer = buffer;
+      const raw = buffer.getChannelData(0);
+      reference =
+        speed === 1 ? raw : new Float32Array(Math.floor(raw.length / speed));
+      if (speed !== 1)
+        for (let i = 0; i < reference.length; i++) {
+          const k = i * speed,
+            j = Math.floor(k);
+          reference[i] = raw[j] + ((raw[j + 1] ?? raw[j]) - raw[j]) * (k - j);
+        }
+      pending = false;
+      // Allow a short window for someone who is still speaking.
+      start = ctx.currentTime + 0.12;
+      speaker.start(start);
+      phase("talking");
+    })
+    .catch(() => {
+      if (!disposed && !started) fail();
+    });
   const mic = ctx.createMediaStreamSource(stream);
   const processor = ctx.createScriptProcessor(1024, 1, 1);
   const track = stream.getAudioTracks()[0];
@@ -63,30 +76,44 @@ export function playAndListen(
   }
   speaker.onended = listen;
   track.onended = fail;
-  const start = ctx.currentTime;
+  let floor = 0.0015;
   processor.onaudioprocess = (event) => {
     const data = event.inputBuffer.getChannelData(0);
     const position = Math.round((ctx.currentTime - start) * 16000);
     let energy = 0;
     for (const sample of data) energy += sample * sample;
+    const rms = Math.sqrt(energy / data.length);
+    const threshold = Math.max(
+      started ? 0.004 : playing && !pending ? 0.008 : 0.006,
+      floor * 2.8,
+    );
+    const candidate = rms > threshold;
     const voiced =
-      energy / data.length > (playing ? 0.018 : 0.01) ** 2 &&
-      (started || !echo(data, reference, position));
+      candidate &&
+      (pending ||
+        position < 0 ||
+        position > reference.length + 9600 ||
+        !echo(data, reference, position));
+    if (!started && !candidate) floor += 0.04 * (Math.min(0.006, rms) - floor);
+    // Duck on the first likely syllable. A lone click recovers automatically.
+    if (playing)
+      volume.gain.setTargetAtTime(voiced ? 0.1 : 1, ctx.currentTime, 0.012);
     // Keep 384 ms so detection never cuts off the first syllable.
     frames.push(data.slice());
     if (!started) {
       if (frames.length > 6) frames.shift();
       loud = voiced ? loud + 1 : Math.max(0, loud - 1);
-      if (loud < 3) return;
+      if (loud < 2) return;
       started = true;
       clearTimeout(timer);
       if (playing) {
-        speaker.stop();
+        if (pending) cancelSpeech();
+        else speaker.stop();
         listen();
       }
     }
     quiet = voiced ? 0 : quiet + 1;
-    if (quiet >= 17 || frames.length >= 468) {
+    if (quiet >= 21 || frames.length >= 468) {
       const bytes = new ArrayBuffer(44 + frames.length * 2048);
       const view = new DataView(bytes);
       let n = 0;
@@ -102,17 +129,19 @@ export function playAndListen(
   };
   mic.connect(processor);
   processor.connect(ctx.destination);
-  speaker.connect(ctx.destination);
+  speaker.connect(volume).connect(ctx.destination);
   track.enabled = true;
-  speaker.start();
-  phase("talking");
+
   return () => {
+    disposed = true;
+    cancelSpeech();
     clearTimeout(timer);
     track.enabled = false;
     track.onended = null;
     processor.onaudioprocess = null;
     speaker.onended = null;
-    speaker.stop();
+    if (!pending) speaker.stop();
+    volume.disconnect();
     speaker.disconnect();
     processor.disconnect();
     mic.disconnect();

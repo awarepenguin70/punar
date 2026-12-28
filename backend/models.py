@@ -1,5 +1,6 @@
-from typing import Literal, Annotated
-from pydantic import BaseModel, Field, ConfigDict, StringConstraints
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Text = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
@@ -57,9 +58,27 @@ class Advice(Model):
     reply: Text
 
 
+class Cue(Advice):
+    target: Literal[
+        "explore",
+        "lesson",
+        "finish",
+        "done",
+        "supplies",
+        "all",
+        "cart",
+        "bill",
+        "review",
+        "video",
+        "price",
+        "community",
+        "none",
+    ]
+
+
 class Ask(Model):
     lang: Lang
-    task: Literal["discover", "plan", "help", "description", "navigate"]
+    task: Literal["discover", "plan", "help", "description", "navigate", "coach"]
     context: Text
     question: Text
 

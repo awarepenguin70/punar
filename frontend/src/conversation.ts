@@ -92,7 +92,7 @@ export function useConversation(options: Options) {
       if (
         el instanceof Element &&
         el.closest("button,select,input,textarea,summary,a") &&
-        !el.closest("[data-session],[data-video-controls]")
+        !el.closest("[data-session],[data-video-controls],.undoVoice")
       )
         stop();
     };
@@ -144,16 +144,17 @@ export function useConversation(options: Options) {
         setPhase("thinking");
         let words = "";
         if (stream && context) {
-          const response = await api(
-            "synthesize",
-            { lang, text: reply.slice(0, 2300) },
-            signal,
-          );
-          const audio = await response.blob();
-          signal.throwIfAborted();
+          // Capture immediately, including while the network prepares the reply.
           const ctx = context,
             mic = stream;
-          const decoded = await ctx.decodeAudioData(await audio.arrayBuffer());
+          const synthesis = new AbortController();
+          const decoded = api(
+            "synthesize",
+            { lang, text: reply.slice(0, 2300) },
+            AbortSignal.any([signal, synthesis.signal]),
+          )
+            .then((r) => r.arrayBuffer())
+            .then((bytes) => ctx.decodeAudioData(bytes));
           const clip = await operation<Blob>(
             signal,
             (done, fail) =>
@@ -161,6 +162,7 @@ export function useConversation(options: Options) {
                 ctx,
                 mic,
                 decoded,
+                () => synthesis.abort(),
                 speed,
                 listenTime(),
                 setPhase,

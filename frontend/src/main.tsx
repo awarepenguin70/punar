@@ -1,3 +1,4 @@
+import { renderedControls, usePointer, orient, ordinal, locate } from "./coach";
 import {
   LessonVideo,
   videoCommand,
@@ -165,10 +166,11 @@ function App({
   const parts = tasks(step);
   const section = Math.max(0, Math.min(part, parts.length - 1));
   const instruction = parts[section] || step?.instruction || "";
-  const lessonText = (i: number, j = 0) => {
+  const lessonText = (i: number, j = 0, concise = true) => {
     const x = plan?.steps[i];
     if (!x) return t.done;
     const chunks = tasks(x);
+    if (concise) return chunks[j] || x.instruction;
     return [
       x.title,
       chunks.length > 1 ? t.part + " " + (j + 1) + " / " + chunks.length : "",
@@ -193,7 +195,7 @@ function App({
     ? [
         plan.project,
         lastDone ? t.lastTime + " · " + lastDone.title : "",
-        next >= 0 ? lessonText(next, section) : t.done,
+        next >= 0 ? lessonText(next, section, false) : t.done,
       ]
         .filter(Boolean)
         .join(". ")
@@ -649,7 +651,12 @@ function App({
     explain("");
     const context = JSON.stringify({
       screen: destinations[page],
-      project: plan?.project?.slice(0, 65),
+      focus: document
+        .querySelector<HTMLElement>("[data-pointed]")
+        ?.innerText.slice(0, 65),
+      part: section + 1,
+      instruction: instruction.slice(0, 85),
+      project: plan?.project?.slice(0, 45),
       step: current?.title.slice(0, 60),
       cart: s.cart,
       supplies: plan?.supplies.map((x) => findItem(x.name)?.id).filter(Boolean),
@@ -692,6 +699,10 @@ function App({
       if (!turn) {
         editCommand(true);
         write(text);
+      }
+      if (turn) {
+        turn.say(t.tryAgain + " " + screenHint(), screenPrompt());
+        return;
       }
       await feedback(t.tryAgain + " " + voiceExample);
     };
@@ -762,6 +773,10 @@ function App({
       transcript(text);
       history.current.push(page);
       window.scrollTo(0, 0);
+      if (turn) {
+        turn.say(craft === 0 ? t.coachStart : preset.plan.project, "supplies");
+        return;
+      }
       await feedback(
         [
           t.thanks,
@@ -770,7 +785,7 @@ function App({
           ...required(preset.plan, 0)
             .filter((i) => !preset.plan.supplies[i].optional)
             .map((i) => preset.plan.supplies[i].name),
-          ...(!turn ? [preset.plan.steps[0].instruction] : []),
+          preset.plan.steps[0].instruction,
         ].join(". "),
         "supplies",
       );
@@ -802,7 +817,7 @@ function App({
             plan?.project,
             t.cart,
           ][dest] || t.voiceDone;
-        if (dest === 1 && step) message = lessonText(next, section);
+        if (dest === 1 && step) message = lessonText(next, section, !!turn);
         continue;
       }
       if (action === "close" || action === "back") {
@@ -820,7 +835,7 @@ function App({
         continue;
       }
       if (action === "read" || action === "help") {
-        message = plan ? lessonText(next, section) : voiceExample;
+        message = plan ? lessonText(next, section, !!turn) : voiceExample;
         if (plan) target = 1;
         continue;
       }
@@ -900,7 +915,7 @@ function App({
         .map((p) => p.name(lang) + " × " + cart[p.id]);
       message = [
         message,
-        ...lines,
+        ...(!turn || firstAction === "cart" ? lines : []),
         t.total + " " + rupee(sum(cart, store.prices)),
       ]
         .filter(Boolean)
@@ -939,10 +954,9 @@ function App({
           );
         });
         const extra: Cart = {};
-        const lines = needed.map((j) => {
+        needed.forEach((j) => {
           const p = findItem(plan.supplies[j].name)!;
           extra[p.id] = 1;
-          return p.name(lang) + " " + rupee(store.prices[p.id]);
         });
         const unresolved = ids.filter(
           (j) => !plan.supplies[j].optional && owned[j] === "need",
@@ -956,8 +970,9 @@ function App({
           ...(needed.length
             ? [
                 t.demo,
-                ...lines,
-                t.quoted + " " + rupee(sum(extra, store.prices)),
+                ...(count(cart)
+                  ? [t.quoted + " " + rupee(sum(extra, store.prices))]
+                  : []),
                 t.afterAdd +
                   " " +
                   rupee(sum({ ...cart, ...extra }, store.prices)),
@@ -977,8 +992,10 @@ function App({
         prompt = "finish";
       } else if (target === 5) prompt = "earn";
       else if (target === 0) prompt = "lesson";
-      else if (target === 3) message += ". " + plan.business;
+      else if (target === 3) message += ". " + t.coachPrice;
     }
+    if (turn && target === 2) message = t.coachMarket;
+    if (turn && target === 3 && !plan) message = t.earn + ". " + t.coachPrice;
     await feedback(message || voiceExample, prompt);
   }
   const pendingCart = useRef<ReturnType<typeof quick>>([]);
@@ -1003,26 +1020,65 @@ function App({
           cart: t.askCart,
           lesson: t.askLesson,
           earn: t.askEarn,
-          finish:
-            (presetIndex >= 0 || videoIds.length ? t.videoAsk + " " : "") +
-            t.practice,
+          finish: t.coachDone,
           confirm: t.confirmAdd,
         } as Record<string, string>
       )[name] || t.askOther
     );
   };
-  const greeting =
+  const [point, pointTo] = useState("");
+  const screenPrompt = () =>
     page === 6
-      ? t.cart +
-        ". " +
-        t.total +
-        " " +
-        rupee(sum(s.cart, store.prices)) +
-        ". " +
-        (plan ? t.askLesson : t.askOther)
-      : plan
-        ? summary + ". " + (next >= 0 ? t.resumeChat : t.askEarn)
-        : t.hello + " " + t.startVoice + " " + t.ease;
+      ? plan
+        ? "lesson"
+        : ""
+      : page === 4
+        ? "supplies"
+        : page === 1 && plan
+          ? next < 0
+            ? "earn"
+            : "finish"
+          : page === 5
+            ? "earn"
+            : page === 0 && plan
+              ? "lesson"
+              : "";
+  function screenHint() {
+    if (page === 6)
+      return count(s.cart)
+        ? t.total +
+            " " +
+            rupee(sum(s.cart, store.prices)) +
+            ". " +
+            t.coachReview
+        : t.emptyCart;
+    if (page === 2) return t.coachMarket;
+    if (page === 3) return t.coachPrice;
+    if (page === 4)
+      return t.kit + ". " + (presetIndex === 0 ? t.coachKit : t.thanks);
+    if (page === 5) return current?.title + ". " + t.askEarn;
+    if (plan && next < 0) return t.done + ". " + t.askEarn;
+    if (page === 1 && plan) return instruction + " " + t.coachDone;
+    return plan ? plan.project + ". " + t.resumeChat : t.coachHome;
+  }
+  function targetKey() {
+    if (waiting) return "";
+    if (point) return point;
+    if (videoRef.current?.opened()) return "video";
+    if (page === 6) return "bill";
+    if (page === 3) return "price";
+    if (page === 2) return "community";
+    if (proposed.current === "suggestion") return "suggestion";
+    if (page === 0) return plan ? "lesson" : "explore";
+    if (proposed.current === "cart") return "cart";
+    if (proposed.current === "all") return "all";
+    if (page === 4 || proposed.current === "supplies") return "supplies";
+    if (proposed.current === "finish") return "finish";
+    return "lesson";
+  }
+  const greeting =
+    screenHint() +
+    (page === 6 && plan ? " " + t.askLesson : page === 4 ? " " + t.askKit : "");
   const chat = useConversation({
     live,
     lang,
@@ -1034,10 +1090,13 @@ function App({
           ? 600000
           : proposed.current === "finish"
             ? 60000
-            : 15000,
+            : live
+              ? 30000
+              : 15000,
     greeting,
     display: (message) => explain(message),
     stopped: (reason) => {
+      pointTo("");
       if (videoRef.current?.opened()) videoRef.current.execute("pause");
       standby(false);
       pendingCart.current = [];
@@ -1055,7 +1114,114 @@ function App({
         .toLowerCase()
         .replace(/[।.!?,]+$/g, "");
       const last = proposed.current;
-      const control = videoCommand(plain, !!videoRef.current?.opened());
+      pointTo("");
+      transcript(words);
+      if (!waitingRef.current) {
+        const focused = products.find(
+          (p) => point === "item-" + p.id && locate(point),
+        );
+        if (
+          focused &&
+          /^(i (already )?(have|own) (it|that|this)( already)?|मेरे पास है|ನನ್ನ ಬಳಿ ಇದೆ|என்னிடம் உள்ளது)$/.test(
+            plain,
+          )
+        ) {
+          words = "I already have " + focused.id;
+        }
+        const named = products.filter((p) => p.match(plain));
+        if (
+          plan &&
+          named.length === 1 &&
+          /^(where.s|where is|which (one )?is|show me (the |a )?|point to|how much (is|for))|कहाँ है|ಎಲ್ಲಿದೆ|எங்கே/.test(
+            plain,
+          ) &&
+          !/(how to|how i|video|tutorial|add |remove )/.test(plain)
+        ) {
+          const product = named[0],
+            key = "item-" + product.id;
+          const inStep = required(plan, Math.max(0, next)).some(
+            (j) => findItem(plan.supplies[j].name)?.id === product.id,
+          );
+          if (locate(key) || inStep) {
+            if (!locate(key)) go(4);
+            pointTo(key);
+            proposed.current = "";
+            return (lastReply.current = [
+              product.name(lang),
+              rupee(store.prices[product.id]),
+              t.coachOwn,
+            ].join(". "));
+          }
+        }
+        const choice = ordinal(plain);
+        if (
+          page === 0 &&
+          !s.choices &&
+          choice >= 0 &&
+          last !== "time" &&
+          last !== "suggestion"
+        )
+          words = cards[choice].hobby.name;
+        if (
+          orient.test(plain) ||
+          /^(where is|show me) (the )?(done|finish|video|watch|review|add all) (button|option)/.test(
+            plain,
+          )
+        ) {
+          const key = /video|वीडियो|ವಿಡಿಯೋ|வீடியோ/.test(plain)
+            ? "video"
+            : /review|checkout/.test(plain)
+              ? "review"
+              : /add all|missing essentials/.test(plain)
+                ? "all"
+                : /done|finish/.test(plain)
+                  ? "done"
+                  : targetKey();
+          const el = locate(key);
+          const label = el?.innerText.trim();
+          pointTo(el ? key : "");
+          if (el && ["done", "video", "review", "all"].includes(key)) {
+            proposed.current =
+              key === "all" ? "all" : key === "done" ? "finish" : "";
+            return (lastReply.current = [
+              t.coachPoint,
+              key === "video" ? t.watch : label,
+              key === "video"
+                ? t.videoAsk
+                : key === "done"
+                  ? t.coachDone
+                  : key === "all"
+                    ? t.askAdd
+                    : t.coachReview,
+            ]
+              .filter(Boolean)
+              .join(" "));
+          }
+          if (
+            last === "confirm" ||
+            last === "suggestion" ||
+            last === "time" ||
+            last === "all"
+          )
+            return lastReply.current;
+          proposed.current = screenPrompt();
+          return (lastReply.current =
+            (el ? t.coachPoint + " " : "") +
+            screenHint() +
+            (page === 4
+              ? " " + t.askKit
+              : page === 6 && plan
+                ? " " + t.askLesson
+                : ""));
+        }
+      }
+      const control =
+        point === "video" &&
+        /^(yes|yes please|please do|play it|go ahead|हाँ|हां|जी|ಹೌದು|ஆம்)$/.test(
+          plain,
+        )
+          ? "play"
+          : videoCommand(plain, !!videoRef.current?.opened());
       if (!plan && control === "play" && !waitingRef.current) {
         const requested = /needle|embroider|सुई|कढ़ाई|ಸೂಜಿ|ಕಸೂತಿ|ஊசி|தையல்/.test(
           plain,
@@ -1082,6 +1248,7 @@ function App({
         proposed.current = "finish";
         transcript(words);
         const answer = videoRef.current.execute(control);
+        if (control !== "close") pointTo("video");
         if (control === "close")
           return (lastReply.current =
             answer +
@@ -1167,7 +1334,9 @@ function App({
       if (plan && isResume.test(plain)) {
         go(1);
         return (lastReply.current =
-          summary + ". " + nextQuestion(next < 0 ? "earn" : "finish"));
+          (next < 0 ? t.done : instruction) +
+          " " +
+          nextQuestion(next < 0 ? "earn" : "finish"));
       }
       proposed.current = "";
       transcript(words);
@@ -1227,7 +1396,7 @@ function App({
         return last === "finish"
           ? (lastReply.current =
               lessonText(next, section) + " " + nextQuestion("finish"))
-          : t.askOther;
+          : screenHint();
       const forced =
         finished && plan
           ? "complete"
@@ -1239,27 +1408,42 @@ function App({
       if (
         !forced &&
         live &&
-        plan &&
-        current &&
-        /^(how (do|can|should)|why |what does |i('m| am) stuck|can you explain|मुझे समझ|कैसे |எப்படி|ಹೇಗೆ)|कैसे कर|समझ नहीं|समझाइए|புரியவில்லை|ಅರ್ಥವಾಗಲಿಲ್ಲ/i.test(
+        /^(how (do|can|should)|where (can|is|are)|which button|why |what does |i('m| am) stuck|can you explain|मुझे समझ|कैसे |எப்படி|ಹೇಗೆ)|कैसे कर|समझ नहीं|समझाइए|புரியவில்லை|ಅರ್ಥವಾಗಲಿಲ್ಲ/i.test(
           plain,
         )
       ) {
         try {
+          const controls = renderedControls(page);
           const help = await ask(
-            "help",
+            "coach",
             words,
-            [plan.project, current.title, instruction, lastReply.current]
-              .join(" ")
-              .slice(0, 500),
+            JSON.stringify({
+              screen: destinations[page],
+              controls,
+              focus: targetKey(),
+              step: current?.title.slice(0, 45),
+              task:
+                page === 5
+                  ? current?.instruction.slice(0, 100)
+                  : instruction.slice(0, 100),
+              prior: lastReply.current.slice(0, 60),
+            }),
           );
           signal.throwIfAborted();
-          lastReply.current = help.reply + " " + nextQuestion("lesson");
+          proposed.current = last === "finish" ? "finish" : "";
+          if (Object.hasOwn(controls, help.target) && locate(help.target)) {
+            pointTo(help.target);
+            if (help.target === "video" && !videoRef.current?.opened()) {
+              proposed.current = "finish";
+              return (lastReply.current = t.watch + ". " + t.videoAsk);
+            }
+          }
+          lastReply.current = help.reply;
           return lastReply.current;
         } catch {
           signal.throwIfAborted();
-          return (lastReply.current =
-            instruction + " " + nextQuestion("finish"));
+          proposed.current = screenPrompt();
+          return (lastReply.current = screenHint());
         }
       }
       let answer = "";
@@ -1283,6 +1467,7 @@ function App({
       return lastReply.current;
     },
   });
+  usePointer(chat.active, targetKey(), hint + heard + page + section);
   const navMic = () => {
     if (chat.active) {
       chat.stop("ended");
@@ -1294,7 +1479,7 @@ function App({
     editCommand(false);
     fail(false);
     lastReply.current = greeting;
-    proposed.current = plan ? (next < 0 && page !== 6 ? "earn" : "lesson") : "";
+    proposed.current = screenPrompt();
     void chat.start();
   };
   const welcomeScreen =
@@ -1322,11 +1507,7 @@ function App({
         </button>
         {chat.active ? (
           <span role="status" className="chatPhase" data-phase={chat.phase}>
-            {waiting && chat.phase === "listening"
-              ? t.waiting
-              : live && chat.phase === "talking"
-                ? t.interrupt
-                : t[chat.phase]}
+            {live && chat.phase === "talking" ? t.interrupt : t[chat.phase]}
           </span>
         ) : (
           !heard && !entry && <span>{busy ? t.wait : t.autoChat}</span>
@@ -1376,7 +1557,23 @@ function App({
           </button>
         </form>
       )}
-      {heard && !entry && (
+      {chat.active && hint && (
+        <div className="voiceCue status" role="status">
+          {hint}
+          {previous && (
+            <button
+              className="light undoVoice"
+              onClick={() => {
+                chat.stop();
+                undoAction();
+              }}
+            >
+              {t.undo}
+            </button>
+          )}
+        </div>
+      )}
+      {heard && !entry && !chat.active && (
         <div className="heard" role="status">
           <span>
             <q>{heard}</q>
@@ -1606,7 +1803,7 @@ function App({
         </div>
       </details>
       <main>
-        <div role="status" className="status">
+        <div role="status" className={chat.active ? "notices" : "status"}>
           {speaking && (
             <>
               <button
@@ -1622,7 +1819,7 @@ function App({
               <button onClick={silence}>{t.stop}</button>
             </>
           )}
-          {hint && (heard || chat.active) && <div>{hint}</div>}
+          {hint && heard && !chat.active && <div>{hint}</div>}
           {hint && !heard && !chat.active && (
             <div>
               {hint}
@@ -1880,7 +2077,7 @@ function App({
                       </p>
                       {page === 1 && next >= 0 && (
                         <div className="row">
-                          <button onClick={advance}>
+                          <button data-done onClick={advance}>
                             {t.finishedPart} <ArrowRight />
                           </button>
                           {section > 0 && (

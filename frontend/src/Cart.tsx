@@ -151,7 +151,7 @@ export function CartPage({
                   const p = byId(id),
                     name = p.name(lang);
                   return (
-                    <div key={id} className="line">
+                    <div key={id} className="line" data-product={id}>
                       <ProductImage id={id} />
                       <div>
                         <b>{name}</b>

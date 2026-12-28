@@ -1042,3 +1042,65 @@ mark {
 .demoVideo small {
   padding-top: 8px;
 }
+
+/* The pointer is separate from the focus ring, including on keyboard navigation. */
+[data-pointed] {
+  position: relative;
+  box-shadow:
+    0 0 0 4px var(--paper),
+    0 0 0 7px var(--clay);
+  border-radius: 12px;
+}
+:is(h1, h2, h3, p)[data-pointed] {
+  padding: 0.36em 0.55em;
+  color: var(--green);
+  background: var(--paper);
+}
+[data-pointed]::before {
+  content: "";
+  position: absolute;
+  top: -24px;
+  left: calc(50% - 12px);
+  border: 12px solid transparent;
+  border-top: 16px solid var(--clay);
+  pointer-events: none;
+}
+.navVoice[data-active="true"] {
+  max-height: 42svh;
+  overflow: auto;
+}
+.navVoice[data-active="true"] .navRow {
+  position: sticky;
+  top: 0;
+  background: inherit;
+  z-index: 1;
+}
+.voiceCue {
+  background: var(--paper);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  color: var(--green);
+}
+.voiceCue.status:not(:empty) {
+  background: var(--paper);
+  padding: 10px 14px;
+}
+.voiceCue .undoVoice {
+  min-height: 44px;
+  padding: 4px 10px;
+  margin-inline-start: 8px;
+  font-size: 17px;
+}
+[data-pointed]:not(.cartButton) {
+  margin-block-start: 34px;
+}
+.navVoice[data-active="true"] .navRow button[data-session] {
+  color: var(--clay);
+  border: 2px solid currentColor;
+  background: var(--paper);
+  min-height: 46px;
+}

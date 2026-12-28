@@ -221,7 +221,7 @@ function App({
   const pool = demonstrations[presetIndex]?.[videoLesson];
   const tutorial = pool?.[videoPart] ?? pool?.[0];
   const query = current
-    ? [current.query, tasks(current)[videoPart]]
+    ? [current.query, tutorial && tasks(current)[videoPart]]
         .filter(Boolean)
         .join(" ")
         .slice(0, 480)
@@ -242,13 +242,20 @@ function App({
     let valid = true;
     list([]);
     if (query && (page === 1 || page === 5))
-      json("/api/resources?lang=" + lang + "&q=" + enc(query))
+      json(
+        "/api/resources?lang=" +
+          lang +
+          "&q=" +
+          enc(query) +
+          "&demo=" +
+          (tutorial || ""),
+      )
         .then((v) => valid && list(v))
         .catch(() => {});
     return () => {
       valid = false;
     };
-  }, [query, page, lang]);
+  }, [query, page, lang, tutorial]);
   useEffect(() => {
     if (audio) player.current?.play().catch(() => {});
     return () => URL.revokeObjectURL(audio);

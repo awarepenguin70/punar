@@ -1,4 +1,4 @@
-import type { Lang } from "./i18n";
+import { langs, type Lang } from "./i18n";
 import type { Plan } from "./catalog";
 
 export function preference(text: string) {
@@ -54,6 +54,25 @@ export function preferences() {
   }
 }
 export function languageRequest(q: string): Lang | undefined {
+  const extra = [
+    "bengali",
+    "gujarati",
+    "malayalam",
+    "marathi",
+    "odia",
+    "punjabi",
+    "telugu",
+  ];
+  const target = q.replace(
+    /^(?:please )?(?:speak in |speak |switch to |change to |talk in )/,
+    "",
+  );
+  const code = (Object.keys(langs) as Lang[]).find(
+    (l, i) =>
+      target === langs[l].normalize("NFC").toLowerCase() ||
+      target === extra[i - 4],
+  );
+  if (code) return code;
   if (
     !/^(?:please |speak |change to |switch to |talk in |speak in )?(english|hindi|tamil|kannada|हिंदी|हिन्दी|अंग्रेजी|ಕನ್ನಡ|தமிழ்)( please| में बोलो| में|ದಲ್ಲಿ|ல்)?$/.test(
       q,

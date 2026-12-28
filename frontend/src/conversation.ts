@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import { capture } from "./voice";
 import { playAndListen } from "./duplex";
-import type { Lang } from "./i18n";
+import { localCommand, type Lang } from "./i18n";
 
 type Phase = "idle" | "listening" | "thinking" | "talking";
 type Options = {
@@ -226,7 +226,7 @@ export function useConversation(options: Options) {
           } while (Date.now() < until && !signal.aborted);
         }
         signal.throwIfAborted();
-        if (!words || exit.test(words.trim())) {
+        if (!words || exit.test(localCommand(words.trim(), lang))) {
           stop(words ? "ended" : "quietEnd");
           break;
         }

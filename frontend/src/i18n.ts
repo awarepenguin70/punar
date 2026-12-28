@@ -1,6 +1,62 @@
-export const langs = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ", ta: "தமிழ்" };
+import bn from "./locales/bn.json";
+import gu from "./locales/gu.json";
+import ml from "./locales/ml.json";
+import mr from "./locales/mr.json";
+import or from "./locales/or.json";
+import pa from "./locales/pa.json";
+import te from "./locales/te.json";
+export const langs = {
+  en: "English",
+  hi: "हिन्दी",
+  kn: "ಕನ್ನಡ",
+  ta: "தமிழ்",
+  bn: "বাংলা",
+  gu: "ગુજરાતી",
+  ml: "മലയാളം",
+  mr: "मराठी",
+  or: "ଓଡ଼ିଆ",
+  pa: "ਪੰਜਾਬੀ",
+  te: "తెలుగు",
+};
 export type Lang = keyof typeof langs;
-const rows = `translateListing|Translate for me|अनुवाद करें|ಅನುವಾದಿಸಿ|மொழிபெயர்
+type Pack = {
+  labels: Record<string, string>;
+  catalog: string[][];
+  phrases: Record<string, string>;
+};
+export const locales: Partial<Record<Lang, Pack>> = {
+  bn,
+  gu,
+  ml,
+  mr,
+  or,
+  pa,
+  te,
+};
+const normalizeWord = (text: string) =>
+  text
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[\u200c\u200d]/gu, "")
+    .replace(/[।.!?,]+$/gu, "")
+    .trim();
+const commands = new Map(
+  Object.entries(locales).map(([lang, pack]) => [
+    lang,
+    new Map(
+      Object.entries(pack.phrases).map(([text, cmd]) => [
+        normalizeWord(text),
+        cmd,
+      ]),
+    ),
+  ]),
+);
+// Only exact command equivalents can trigger actions. Keep free speech intact for Sarvam.
+export function localCommand(text: string, lang: Lang) {
+  return commands.get(lang)?.get(normalizeWord(text)) ?? text;
+}
+const rows = `language|Language|भाषा|ಭಾಷೆ|மொழி
+translateListing|Translate for me|अनुवाद करें|ಅನುವಾದಿಸಿ|மொழிபெயர்
 machineTranslation|Translated by Sarvam|Sarvam का अनुवाद|Sarvam ಅನುವಾದ|Sarvam மொழிபெயர்ப்பு
 translationFailed|Couldn’t translate. Try again or read the original above.|अनुवाद नहीं हुआ। फिर कोशिश करें या ऊपर मूल विवरण पढ़ें।|ಅನುವಾದ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಮೇಲಿನ ಮೂಲವನ್ನು ಓದಿ.|மொழிபெயர்க்க முடியவில்லை. மீண்டும் முயலுங்கள் அல்லது மேலே உள்ள மூலத்தைப் படியுங்கள்.
 coachStart|Needle, thread and a scrap of cotton are enough to start.|शुरू करने के लिए सुई, धागा और थोड़ा सूती कपड़ा काफ़ी है।|ಆರಂಭಕ್ಕೆ ಸೂಜಿ, ದಾರ ಮತ್ತು ಸ್ವಲ್ಪ ಹತ್ತಿ ಬಟ್ಟೆ ಸಾಕು.|தொடங்க ஊசி, நூல், ஒரு சிறு பருத்தித் துணி போதும்.
@@ -208,6 +264,8 @@ money|Money basics|पैसों की समझ|ಹಣದ ಅರಿವು|�
 safe|Record every sale separately from household spending. Sales are revenue. Subtract all business costs to find profit. UPI transfers money between accounts. Never share a PIN or enter it to receive money. Check your own bank app, even if a buyer sends a screenshot.|हर बिक्री लिखें। घर के खर्च अलग रखें। बिक्री से आय होती है। सभी कारोबारी खर्च घटाकर मुनाफ़ा मिलता है। UPI से खातों के बीच पैसे जाते हैं। पैसे पाने के लिए PIN न डालें, न किसी को बताएं। स्क्रीनशॉट के बजाय अपने बैंक ऐप में जाँचें।|ಪ್ರತಿ ಮಾರಾಟ ದಾಖಲಿಸಿ. ಮನೆ ಖರ್ಚು ಪ್ರತ್ಯೇಕ ಇರಲಿ. ಮಾರಾಟದ ಆದಾಯದಿಂದ ಎಲ್ಲ ವ್ಯಾಪಾರ ವೆಚ್ಚ ಕಳೆದರೆ ಲಾಭ. UPI ಖಾತೆಗಳ ನಡುವೆ ಹಣ ಕಳುಹಿಸುತ್ತದೆ. ಹಣ ಪಡೆಯಲು PIN ಹಾಕಬೇಡಿ ಅಥವಾ ಹಂಚಬೇಡಿ. ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ನಂಬದೆ ಬ್ಯಾಂಕ್ ಆ್ಯಪ್ ನೋಡಿ.|ஒவ்வொரு விற்பனையையும் பதிவு செய்து வீட்டுச் செலவைத் தனியே வையுங்கள். வருவாயிலிருந்து தொழில் செலவுகளைக் கழித்தால் லாபம். UPI கணக்குகளிடையே பணம் அனுப்பும். பணம் பெற PIN இடவோ பகிரவோ வேண்டாம். படத்தை நம்பாமல் வங்கி செயலியில் பாருங்கள்.
 privacy|Saved in this browser’s session. Voice and AI requests go to Sarvam. Avoid private details.|इस ब्राउज़र के सत्र में सहेजा गया। आवाज़ और AI के अनुरोध Sarvam को जाते हैं। निजी जानकारी न दें।|ಈ ಬ್ರೌಸರ್ ಸೆಷನ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ. ಧ್ವನಿ ಮತ್ತು AI ವಿನಂತಿಗಳು Sarvam ಗೆ ಹೋಗುತ್ತವೆ. ಖಾಸಗಿ ವಿವರ ಬೇಡ.|இந்த உலாவி அமர்வில் சேமிக்கப்படும். குரல், AI கோரிக்கைகள் Sarvam செல்கின்றன. தனிப்பட்ட விவரம் வேண்டாம்.`;
 export function labels(lang: Lang): Record<string, string> {
+  const pack = locales[lang];
+  if (pack) return pack.labels;
   return Object.fromEntries(
     rows.split("\n").map((row) => {
       const [key, ...v] = row.split("|");

@@ -16,6 +16,11 @@ with sync_playwright() as pw:
     assert p.request.get(p.url.rstrip("/") + preview).ok
     p.locator("article").first.wait_for()
 
+    languages = p.locator("header select option").evaluate_all(
+        "list=>list.map(o=>o.value)"
+    )
+    assert len(languages) == 11
+
     def check(where):
         for size in ["2", "1", "0"]:
             p.locator(".access").evaluate("(el)=>el.open=true")
@@ -35,14 +40,14 @@ with sync_playwright() as pw:
             )
             assert not errors, (lang, where, w, size, errors)
 
-    for lang in ["en", "hi", "kn", "ta"]:
+    for lang in languages:
         p.locator("header select").select_option(lang)
         check("home")
 
     p.locator("header select").select_option("en")
     p.locator("article .pad > button").first.click()
     p.locator(".kit").first.wait_for()
-    for lang in ["en", "hi", "kn", "ta"]:
+    for lang in languages:
         p.locator("header select").select_option(lang)
         check("lesson")
     p.locator("header select").select_option("en")
@@ -56,7 +61,7 @@ with sync_playwright() as pw:
             p.locator("nav button").last.click()
         if where == "community":
             p.locator("nav button").nth(2).click()
-        for lang in ["en", "hi", "kn", "ta"]:
+        for lang in languages:
             p.locator("header select").select_option(lang)
             check(where)
     print("Responsive layouts passed")

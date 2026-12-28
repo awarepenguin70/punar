@@ -2,6 +2,10 @@
 
 *it's never too late to begin again.*
 
+**Rahul Prasad** · Team **Solo** · Discord **awarepenguin70** · [Twitter / X @awarepenguin70](https://x.com/awarepenguin70)
+
+[Language guide](#language-guide) · [Six Sarvam integrations](#built-with-sarvam) · [Tests](#tests)
+
 A mother who spent years making time for her family may now have twenty minutes to herself. Finding a tutorial, remembering which materials she owns and picking up yesterday’s stitch can take longer than that. Punar puts those steps in one place. A finished gift is a complete outcome. Selling it is optional.
 
 **Learn a New Skill** · [Watch the Hindi walkthrough](demo/Punar-Hindi.mp4) · [English captions](demo/Punar-Hindi.en.srt) · [15-second sample](demo/Punar-Checkpoint-2.mp4)
@@ -12,7 +16,7 @@ In Chrome, choose Hindi and tap the microphone once. Say “मुझे कढ�
 
 The recording uses synthetic learner speech through a test microphone, real Sarvam responses and a local practice cart. The final scene uses an example Community listing from a second browser session. No money changes hands. For another test, ask “Which button lets me watch someone do this?” during a lesson. [See the highlighted control](screenshots/voice-guide.png). The UI checks Sarvam 105B’s proposed target against rendered controls before pointing to it.
 
-Without a key, select a starter project, mark the needle as owned, add the remaining essentials and complete the first instruction by touch. The interface supports Hindi, Kannada, Tamil and English. Real-room interruption performance still needs user testing.
+Without a key, select a starter project, mark the needle as owned, add the remaining essentials and complete the first instruction by touch. The interface supports ten Indian languages plus English. Real-room interruption performance still needs user testing.
 
 ![Home with starter crafts](screenshots/home.png)
 
@@ -30,7 +34,7 @@ Without a Sarvam key, speech recognition uses the [browser speech API](https://d
 
 ## Hands-free lesson walkthrough
 
-- Say “find a hobby”, then “ten minutes” or “twenty minutes”. Say “another” to hear another option, or name a craft directly. The three built-in projects use illustrated lessons in English, Hindi, Kannada and Tamil. Other generated plans use text and voice.
+- Say “find a hobby”, then “ten minutes” or “twenty minutes”. Say “another” to hear another option, or name a craft directly. The three built-in projects use illustrated lessons in all eleven languages. Other generated plans use text and voice.
 - Say “larger text”, “extra large”, “speak slowly”, “normal speed” or “faster”. The **Text & voice** menu offers the same controls. A language request such as “Hindi” switches the built-in lessons and the next voice turn.
 - Ask “how much will it cost?” or say “I already have a needle at home”. The quote and the kit cover the current step. Adding items is separate from ordering. Voice cannot make payments.
 - Say “wait” for up to two minutes of hands-free standby. **The mic stays on** and detected speech is sent for recognition. Say “resume” to hear the last prompt again or “stop” to release the mic. Browser speech recognition can end earlier depending on the device. A new session needs a tap.
@@ -76,7 +80,7 @@ python -m uvicorn backend.main:app --port 8173 --no-access-log
 
 | Variable | Meaning |
 |---|---|
-| SARVAM_API_KEY | Optional server secret enabling the four live services |
+| SARVAM_API_KEY | Optional server secret enabling six Sarvam integrations |
 | RAZORPAY_KEY_ID | Test Key ID beginning with rzp_test_ |
 | RAZORPAY_KEY_SECRET | Matching test secret, backend only |
 | YOUTUBE_API_KEY | Optional server key with YouTube Data API v3 enabled |
@@ -84,12 +88,34 @@ python -m uvicorn backend.main:app --port 8173 --no-access-log
 | COOKIE_SECURE | Set to 1 for HTTPS and 0 for localhost HTTP |
 | PORT | Container port, default 8080 |
 
-**Current status.** Local text mode was exercised in Chrome with no provider keys. Choose Hindi, type an interest, choose embroidery, save the search, mark supplies, complete a step and refresh. The keyless guide ranks three translated starter projects by keyword. It does not tailor costs or timing to your answers. The calculator defaults are editable examples in rupees. Ledger entries are separate, stored in integer paise and never move money. No hosted service or live provider results are claimed.
+**Current status.** Local text mode was exercised in Chrome with no provider keys. Choose Hindi, type an interest, choose embroidery, save the search, mark supplies, complete a step and refresh. The keyless guide ranks three translated starter projects by keyword. It does not tailor costs or timing to your answers. The calculator defaults are editable examples in rupees. Ledger entries are separate, stored in integer paise and never move money. This demo runs locally.
+
+## Language guide
+
+Choose a language with the globe at the top. The three starter projects, nine lessons, supplies, practice cart, earning tools and voice prompts use the selected language. Switching keeps the project and cart. User-written text and previously generated custom projects retain their original wording. The video library labels visual examples when matching audio is unavailable. Browser speech support varies by device.
+
+| Language | Try asking for embroidery | Bulbul voice |
+|---|---|---|
+| Hindi | मुझे कढ़ाई सीखनी है | ishita_hi_ads |
+| Kannada | ನನಗೆ ಕಸೂತಿ ಕಲಿಯಬೇಕು | chaitra_kn_narration |
+| Tamil | எனக்கு பூத்தையல் கற்க வேண்டும் | meenakshi_ta_narration |
+| Bengali | আমি এমব্রয়ডারি শিখতে চাই | roopa_bn_conversational |
+| Gujarati | મારે ભરતકામ શીખવું છે | pooja_gu_conversational |
+| Malayalam | എനിക്ക് എംബ്രോയ്ഡറി പഠിക്കണം | anagha_ml_companion |
+| Marathi | मला भरतकाम शिकायचे आहे | neha_mr_narration |
+| Odia | ମୁଁ ଏମ୍ବ୍ରୋଇଡାରୀ ଶିଖିବାକୁ ଚାହୁଁଛି | jyotirmayee_or_edtech |
+| Punjabi | ਮੈਂ ਕਢਾਈ ਸਿੱਖਣਾ ਚਾਹੁੰਦੀ ਹਾਂ | harpreet_pa_narration |
+| Telugu | నేను ఎంబ్రాయిడరీ నేర్చుకోవాలనుకుంటున్నాను | kavitha_te_narration |
+| English | I want to learn embroidery | simran_en_customer |
+
+The seven additional [language packs](frontend/src/locales) were machine translated and checked for completeness. All eleven voices were tested with a short synthetic speech round trip through Bulbul and Saaras. This checks API compatibility. Native speakers should still review phrasing, accents and real-room performance.
 
 ## Built with Sarvam
 
 The [React interaction flow](frontend/src/main.tsx) calls the [FastAPI routes](backend/main.py). All provider requests live in [providers.py](backend/providers.py).
 
+* [Sarvam Prism](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) checks unmatched requests before navigation. Try “I can’t get this thread through the tiny hole.” A high-confidence request for an explanation goes to the coach, which can point to an existing control. Prism never changes the cart or lesson. If it times out, normal navigation takes over.
+* [Token Factory](https://docs.sarvam.ai/api/getting-started/pricing) runs DeepSeek V4.1 Flash 1214 for an editable sales description. Start a project, open My earnings and choose Write a description. A fallback uses Sarvam 105B if the drafting model is unavailable. Publishing remains a separate manual action.
 * [Mayura v1](https://docs.sarvam.ai/api-reference/text/translate-text) translates a maker’s description on request. Open Community, select a language and choose Translate for me, then Listen. The [listing route](backend/market.py) sends the description of an unsold listing, excluding private enquiries, photo, price and title. The [buyer view](frontend/src/Market.tsx) keeps the original visible. To reproduce, publish a fictional listing from My earnings in a separate browser profile on the same server.
 * [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api) transcribes up to 30 seconds of [mono browser audio](frontend/src/audio.ts). Review or edit the transcript before submitting. The server checks WAV size, rate and duration. It keeps no audio file.
 * [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions) uses V2 chat completions in JSON mode for three recommendations, a project with supplies and milestones, step help and a listing draft. [Pydantic schemas](backend/models.py) check the returned data. The model cannot open links or execute actions.
@@ -101,6 +127,8 @@ flowchart LR
  API -->|hashed session ID| DB[(SQLite)]
  API -->|WAV| STT[Saaras]
  API -->|public description| MT[Mayura v1]
+ API -->|unmatched request| Prism[Sarvam Prism]
+ API -->|editable listing draft| TF[Token Factory]
  API -->|profile and question| LLM[Sarvam 105B]
  API -->|read aloud| TTS[Bulbul]
  API -->|test orders and capture checks| RZ[Razorpay test]
@@ -110,7 +138,7 @@ flowchart LR
 
 ## Links and data
 
-Built-in lessons use reviewed candidates in backend/youtube.py. One videos.list batch checks embeddability and default audio tags for all four languages without a search. When no language matches, the player labels the preset as a visual example. Custom lessons use Google's Python client for search.list and RapidFuzz for title matching. On the local development server only, set PUNAR_LOCAL_YOUTUBE=1 before startup to read YOUTUBE_API_KEY from .env on each search. Refresh the lesson after saving the key. Cachetools shares concurrent requests and caches results for 24 hours in memory. Without results, save or open the labelled search instead. The player uses the validated video IDs. Duolingo is linked for recognised language hobbies. Community links search for nearby workshops. Meesho opens the seller site. WhatsApp opens a user-reviewed share draft. External pages can vary by location.  No prices, seller accounts, orders or group memberships are fetched. See [NPCI UPI guidance](https://www.npci.org.in/what-we-do/upi/faqs).
+Built-in lessons use reviewed candidates in backend/youtube.py. One videos.list batch checks embeddability and default audio tags for all supported languages without a search. When no language matches, the player labels the preset as a visual example. Custom lessons use Google's Python client for search.list and RapidFuzz for title matching. On the local development server only, set PUNAR_LOCAL_YOUTUBE=1 before startup to read YOUTUBE_API_KEY from .env on each search. Refresh the lesson after saving the key. Cachetools shares concurrent requests and caches results for 24 hours in memory. Without results, save or open the labelled search instead. The player uses the validated video IDs. Duolingo is linked for recognised language hobbies. Community links search for nearby workshops. Meesho opens the seller site. WhatsApp opens a user-reviewed share draft. External pages can vary by location.  No prices, seller accounts, orders or group memberships are fetched. See [NPCI UPI guidance](https://www.npci.org.in/what-we-do/upi/faqs).
 
 A one-year HttpOnly cookie identifies this browser. Anyone sharing that browser profile can see its records. Delete data in the footer before leaving a shared device. Clearing cookies alone loses access without deleting the database row. Reload after saving. A new project replaces the active checklist with confirmation. Saved lessons and ledger history stay. Generated text stays in its original language when switching UI language. With a key, voice, prompts and selected read-aloud text go to Sarvam. Lesson queries go to YouTube when configured. Avoid private details. Logs contain request IDs, timings, statuses and token counts when available. The browser console measures recording through audio availability including review time.
 
@@ -127,6 +155,8 @@ python backend/tests/cart_browser.py
 python backend/tests/conversation_browser.py
 python backend/tests/interruption_browser.py
 python backend/tests/layout_browser.py
+python backend/tests/catalog_browser.py
+python backend/tests/languages_browser.py
 python backend/tests/guided_browser.py
 python backend/tests/video_browser.py
 # Only with an exported key and permission to use API credits

@@ -1,4 +1,4 @@
-import { labels, langs, type Lang } from "./i18n";
+import { locales, labels, langs, type Lang } from "./i18n";
 export type Hobby = {
   name: string;
   why: string;
@@ -69,9 +69,11 @@ Offer festival cards.|त्योहार के कार्ड बेचे�
 export function catalog(lang: Lang) {
   const t = labels(lang);
   return data.map((block, i) => {
-    const [name, why, project, start, uses, ...rest] = block
-      .split("\n")
-      .map((r) => r.split("|")[Object.keys(langs).indexOf(lang)]);
+    const [name, why, project, start, uses, ...rest] =
+      locales[lang]?.catalog[i] ??
+      block
+        .split("\n")
+        .map((r) => r.split("|")[Object.keys(langs).indexOf(lang)]);
     const idea = rest[6],
       query = name + " " + t.begin + " " + langs[lang];
     const hobby = {
@@ -87,12 +89,14 @@ export function catalog(lang: Lang) {
       project,
       reply: why,
       business: idea,
-      packaging: [
-        "Use a clean paper sleeve or carry bag.",
-        "साफ़ कागज़ का लिफ़ाफ़ा या थैला लें।",
-        "ಸ್ವಚ್ಛ ಕಾಗದದ ಚೀಲ ಬಳಸಿ.",
-        "சுத்தமான காகிதப் பை பயன்படுத்தவும்.",
-      ][Object.keys(langs).indexOf(lang)],
+      packaging:
+        t.packaging ??
+        [
+          "Use a clean paper sleeve or carry bag.",
+          "साफ़ कागज़ का लिफ़ाफ़ा या थैला लें।",
+          "ಸ್ವಚ್ಛ ಕಾಗದದ ಚೀಲ ಬಳಸಿ.",
+          "சுத்தமான காகிதப் பை பயன்படுத்தவும்.",
+        ][Object.keys(langs).indexOf(lang)],
       steps: [0, 2, 4].map((n) => ({
         title: rest[n],
         instruction: rest[n + 1],

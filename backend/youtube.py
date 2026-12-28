@@ -13,7 +13,19 @@ from rapidfuzz import fuzz
 
 from .models import Resource
 
-languages = {"en": "English", "hi": "Hindi", "kn": "Kannada", "ta": "Tamil"}
+languages = {
+    "en": "English",
+    "hi": "Hindi",
+    "kn": "Kannada",
+    "ta": "Tamil",
+    "bn": "Bengali",
+    "gu": "Gujarati",
+    "ml": "Malayalam",
+    "mr": "Marathi",
+    "or": "Odia",
+    "pa": "Punjabi",
+    "te": "Telugu",
+}
 # The first ID is also the offline player fallback for this instruction.
 # Metadata is refreshed as a batch. Titles alone cannot distinguish e.g.
 # mint plant care from recipes or a 3x3 rangoli from a puzzle.

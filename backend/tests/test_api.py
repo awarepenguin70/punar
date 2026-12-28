@@ -186,3 +186,53 @@ def test_translate_public_listing_only(client, monkeypatch):
     assert client.post(url + "hi").json() == {"text": "हाथ से सिला फूल"}
     assert client.post(url + "xx").status_code == 422
     assert client.post("/api/market/absent/translate?lang=hi").status_code == 404
+
+
+@pytest.mark.parametrize("confidence,coach", [(0.93, True), (0.4, False)])
+def test_prism_routes_only_confident_guidance(client, monkeypatch, confidence, coach):
+    async def fake(route, **kwargs):
+        data = kwargs["json"]
+        if route == "v2/systemone":
+            assert data["model"] == "sarvam-prism"
+            return {
+                "answers": {"intent": {"choice": "explain", "confidence": confidence}}
+            }
+        assert data["model"] == "sarvam-105b"
+        assert (data["response_format"]["type"] == "json_object") == coach
+        content = (
+            '{"reply":"Use the eye of the needle","target":"finish"}'
+            if coach
+            else '{"actions":[{"action":"unknown"}]}'
+        )
+        return {"choices": [{"message": {"content": content}}]}
+
+    monkeypatch.setattr(p, "call", fake)
+    result = client.post(
+        "/api/assistant/message",
+        json={
+            "task": "navigate",
+            "question": "Confused about the needle",
+            "context": "lesson",
+            "lang": "en",
+        },
+    )
+    assert result.status_code == 200
+    assert ("target" in result.json()) == coach
+
+
+def test_token_factory_draft(client, monkeypatch):
+    async def fake(route, **kwargs):
+        assert kwargs["json"]["model"] == "deepseekv4.1-flash-1214"
+        return {"choices": [{"message": {"content": "ফুলের রুমাল"}}]}
+
+    monkeypatch.setattr(p, "call", fake)
+    result = client.post(
+        "/api/assistant/message",
+        json={
+            "task": "description",
+            "question": "Flower handkerchief",
+            "context": "embroidery",
+            "lang": "bn",
+        },
+    )
+    assert result.json() == {"reply": "ফুলের রুমাল"}

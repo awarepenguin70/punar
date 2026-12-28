@@ -54,7 +54,11 @@ export const products = codes.flat().map((id, i) => ({
   id,
   pack: packs[i],
   name: (lang: Lang) => names[lang][i],
-  match: (text: string) => alias[i].test(text),
+  match: (text: string) =>
+    alias[i].test(text) ||
+    Object.values(names).some(
+      (row) => row[i].normalize("NFC") === text.trim().normalize("NFC"),
+    ),
 }));
 export function findItem(text: string) {
   return products.find((p) => p.match(text));

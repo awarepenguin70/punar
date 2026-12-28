@@ -32,7 +32,7 @@ async function load() {
     document.head.appendChild(script);
   });
 }
-async function pay(order: Order) {
+async function pay(order: Order, description: string) {
   const Razorpay = gateway();
   if (!Razorpay || !order.key.startsWith("rzp_test_")) throw Error();
   return new Promise<Proof | null>((resolve) => {
@@ -42,7 +42,7 @@ async function pay(order: Order) {
       currency: "INR",
       order_id: order.id,
       name: "punar",
-      description: "Test only · Learning supplies",
+      description,
       theme: { color: "#154f40" },
       handler: (proof: Proof) => resolve(proof),
       modal: { ondismiss: () => resolve(null) },
@@ -93,7 +93,7 @@ export function CartPage({
       if (!local && !proof) {
         await load();
         const order = await post("/api/shop/order", body);
-        proof = await pay(order);
+        proof = await pay(order, t.testMode + " · " + t.kit);
         if (!proof) {
           notice(t.cancelled);
           return;

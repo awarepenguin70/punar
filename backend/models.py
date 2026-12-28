@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 Text = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
 ]
-Lang = Literal["en", "hi", "kn", "ta"]
+Lang = Literal["en", "hi", "kn", "ta", "bn", "gu", "ml", "mr", "or", "pa", "te"]
 
 
 class Model(BaseModel):

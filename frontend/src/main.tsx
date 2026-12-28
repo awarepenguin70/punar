@@ -1,3 +1,4 @@
+import { localCommand } from "./i18n";
 import { renderedControls, usePointer, orient, ordinal, locate } from "./coach";
 import {
   LessonVideo,
@@ -434,9 +435,9 @@ function App({
     });
   }
   function voiceCart() {
-    const action = command(input);
+    const action = command(localCommand(input, lang));
     if (!action) return false;
-    const p = findItem(input);
+    const p = findItem(localCommand(input, lang));
     const ids = plan
       ? page === 4
         ? plan.supplies.map((_, i) => i)
@@ -498,10 +499,12 @@ function App({
   function submit() {
     if (mode === "intro") {
       if (voiceCart()) return;
-      const cmd = intent(input);
+      const cmd = intent(localCommand(input, lang));
       if (
         typeof cmd === "number" &&
-        (spoken || /learn|start|सीख|कलिय|ಕಲಿ|கற்க/i.test(input))
+        (spoken ||
+          localCommand(input, lang) !== input ||
+          /learn|start|सीख|कलिय|ಕಲಿ|கற்க/i.test(input))
       ) {
         if (plan && hobby?.name === cards[cmd].hobby.name) {
           go(1);
@@ -651,6 +654,7 @@ function App({
     explain("");
     const context = JSON.stringify({
       screen: destinations[page],
+      controls: Object.keys(renderedControls(page)),
       focus: document
         .querySelector<HTMLElement>("[data-pointed]")
         ?.innerText.slice(0, 65),
@@ -666,17 +670,33 @@ function App({
         ? pendingCart.current
         : turn?.forced
           ? ([{ action: turn.forced }] as ReturnType<typeof quick>)
-          : quick(text);
+          : quick(localCommand(text, lang));
     if (!actions.length && live) {
       try {
-        actions = (await ask("navigate", text, context)).actions;
+        const response = await ask("navigate", text, context);
+        turn?.signal.throwIfAborted();
+        if (response.reply) {
+          if (
+            response.target &&
+            Object.hasOwn(renderedControls(page), response.target) &&
+            locate(response.target)
+          )
+            pointTo(response.target);
+          if (turn) turn.say(response.reply, "guidance");
+          else {
+            explain(response.reply);
+            await listen(response.reply);
+          }
+          return;
+        }
+        actions = response.actions;
       } catch {
         actions = [];
       }
     }
     turn?.signal.throwIfAborted();
     if (!actions.length) {
-      const fallback = intent(text);
+      const fallback = intent(localCommand(text, lang));
       if (command(text) === "cart" && !/except|without|छोड़/i.test(text))
         actions = [{ action: "cart" }];
       else if (fallback === "resume") actions = [{ action: "read" }];
@@ -1109,7 +1129,7 @@ function App({
       }
     },
     respond: async (words, signal) => {
-      const plain = words
+      const plain = localCommand(words, lang)
         .trim()
         .toLowerCase()
         .replace(/[।.!?,]+$/g, "");
@@ -1451,6 +1471,11 @@ function App({
         signal,
         forced,
         say: (message, prompt) => {
+          if (prompt === "guidance") {
+            proposed.current = last === "finish" ? "finish" : "";
+            answer = message;
+            return;
+          }
           const spokenMessage = message.replace(/।\./g, "।").trim();
           answer = [
             spokenMessage && !/[.?!।]$/.test(spokenMessage)
@@ -1748,7 +1773,7 @@ function App({
           <label className="language">
             <Globe size={19} />
             <select
-              aria-label="Language"
+              aria-label={t.language}
               disabled={locked}
               value={lang}
               onChange={(e) => {
@@ -1756,7 +1781,7 @@ function App({
               }}
             >
               {Object.entries(langs).map(([k, v]) => (
-                <option key={k} value={k}>
+                <option key={k} lang={k} value={k}>
                   {v}
                 </option>
               ))}
@@ -2254,7 +2279,7 @@ function App({
                         ? (
                             await ask(
                               "description",
-                              plan.project + " " + price,
+                              plan.project,
                               plan.business,
                             )
                           ).reply

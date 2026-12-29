@@ -21,6 +21,8 @@ with sync_playwright() as pw:
     )
     assert len(languages) == 11
 
+    overflow = []
+
     def check(where):
         for size in ["2", "1", "0"]:
             p.locator(".access").evaluate("(el)=>el.open=true")
@@ -38,7 +40,8 @@ with sync_playwright() as pw:
             errors = p.evaluate(
                 """()=>[...(document.documentElement.scrollWidth>innerWidth?['page']:[]),...Array.from(document.querySelectorAll('button,.navVoice')).filter(x=>x.clientWidth&&(x.scrollWidth>x.clientWidth+1||x.getBoundingClientRect().right>innerWidth+1||x.getBoundingClientRect().left< -1)).map(x=>x.innerText+' '+(x.scrollWidth-x.clientWidth))]"""
             )
-            assert not errors, (lang, where, w, size, errors)
+            if errors:
+                overflow.append((lang, where, w, size, errors))
 
     for lang in languages:
         p.locator("header select").select_option(lang)
@@ -64,5 +67,6 @@ with sync_playwright() as pw:
         for lang in languages:
             p.locator("header select").select_option(lang)
             check(where)
+    assert not overflow, overflow
     print("Responsive layouts passed")
     b.close()

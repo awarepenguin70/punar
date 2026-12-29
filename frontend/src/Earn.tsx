@@ -37,6 +37,13 @@ export function Earn({
   return (
     <>
       <h1>{t.earn}</h1>
+      <section className="mint moneyBasics">
+        <h2>{t.money} · UPI</h2>
+        {t.safe.split(" • ").map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        {read(t.safe)}
+      </section>
       {shop}
       {plan && (
         <section className="mint">
@@ -104,7 +111,6 @@ export function Earn({
           </>
         )}
         <p>{t.tip}</p>
-        {!practice && <a href="https://supplier.meesho.com/">Meesho ↗</a>}
       </section>
       <section>
         <h2>{t.ledger}</h2>
@@ -168,10 +174,6 @@ export function Earn({
           </div>
         ))}
       </section>
-      <h2>{t.money}</h2>
-      <p>{t.safe}</p>
-      {read(t.safe)}
-      <a href="https://www.npci.org.in/what-we-do/upi/faqs">NPCI · UPI ↗</a>
     </>
   );
 }

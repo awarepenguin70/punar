@@ -64,3 +64,12 @@ assert.equal(down.sent[0], "AAAA");
 up.receive(JSON.stringify({ type: "event", data: { event_type: "final" } }));
 assert(down.closed);
 console.log("Both audio relays, transcript forwarding and disconnects passed");
+
+await relay(env, "hi", catalog.voices.hi, true, true);
+await tick();
+assert.equal(endpoint.searchParams.get("language_code"), "auto");
+up.receive(
+  JSON.stringify({ event: "transcript.partial", text: "मुझे", utterance_idx: 0 }),
+);
+assert.equal(JSON.parse(down.sent[0]).text, "मुझे");
+down.dispatchEvent(new Event("close"));

@@ -1,6 +1,6 @@
 # punar · पुनर्
 
-*it's never too late to begin again.*
+*it's never too late to begin again.* · [Purpose](https://punar-sarvamaihackathon.pages.dev/#purpose)
 
 **Rahul Prasad** · Team **Solo** · Discord **awarepenguin70** · [Twitter / X @awarepenguin70](https://x.com/awarepenguin70)
 
@@ -208,6 +208,12 @@ Choose a language with the globe at the top. The three starter projects, nine le
 | English | I want to learn embroidery | simran_en_customer |
 
 The seven additional [language packs](frontend/src/locales) were machine translated and checked for completeness. All eleven voices were tested with a short synthetic speech round trip through Bulbul and Saaras. This checks API compatibility. Native speakers should still review phrasing, accents and real-room performance.
+
+## Purpose and everyday money skills
+
+The [Purpose page](frontend/src/purpose.ts) explains why I built Punar for my mother. About 25% is a rounded sample share, using 7,842 parents included in the [LASI analysis](https://link.springer.com/article/10.1186/s12889-026-30879-8) out of 31,902 original respondents aged 60+. The [81% UPI figure](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2240723) is by count of retail digital payments in FY 2024–25. My earnings explains costs, profit and [UPI PIN safety](https://www.npci.org.in/uploads/UPI_Reserve_Pay_Guidlines_b4cb359cbc.pdf#page=22) in the app.
+
+In **Find a hobby**, speak into the answer field. The hosted app uses automatic language detection for this field. Interim words appear while you speak, and you can edit the final text before choosing Next. In a guided conversation, try “I don’t know” or “you choose for me” to get a starter suggestion. Confirm before starting.
 
 ## Links and data
 

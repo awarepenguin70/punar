@@ -54,5 +54,11 @@ export async function streamVoice(req, env, url, owner) {
     1,
     stt ? 12 : 36,
   );
-  return relay(env, lang, speaker, stt);
+  return relay(
+    env,
+    lang,
+    speaker,
+    stt,
+    stt && url.searchParams.get("dictation") === "1",
+  );
 }

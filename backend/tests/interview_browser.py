@@ -100,6 +100,37 @@ with sync_playwright() as pw:
     page.locator(".guidedLesson").wait_for()
     assert [x["task"] for x in calls] == ["welcome", "plan"]
     assert "running stitch" in calls[-1]["question"]
+    for passion, goal in [
+        ("rangoli", "floor"),
+        ("gardening", "mint"),
+        ("balcony gardening", "mint"),
+        ("crochet", "chain"),
+        ("knitting", "square"),
+        ("sewing", "button"),
+        ("pottery", "pinch pot"),
+        ("painting", "leaf"),
+        ("embroidery", "stitch"),
+        ("hand embroidery", "stitch"),
+    ]:
+        page.context.clear_cookies()
+        page.reload()
+        page.locator("[data-session]").first.click()
+        listening.wait_for()
+        calls.clear()
+        assert "What kind" in say(0, "I want to learn " + passion)
+        assert "tried" in say(1, "I don't know, you choose.")
+        confirmation = say(2, "I'm not sure")
+        assert goal in confirmation and "basics" in confirmation, (
+            passion,
+            confirmation,
+        )
+        say(3, confirmation, False)
+        assert "Say ‘start’" in say(4, "Can you choose for me?")
+        say(5, "Yes please.")
+        page.locator(".guidedLesson").wait_for()
+        assert [x["task"] for x in calls] == ["plan"]
+        assert len(set(page.evaluate("replies"))) == len(page.evaluate("replies"))
+        print(passion, "passed")
     browser.close()
     print(
         "Delegated choice, delayed echo, clarification and single plan request passed"

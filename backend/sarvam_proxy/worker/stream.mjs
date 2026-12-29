@@ -2,7 +2,7 @@ import { check, str } from "../../../hosted/common.mjs";
 import { charge, locale, catalog, upgrade } from "./client.mjs";
 /** WS /speech-to-text-realtime/ws https://docs.sarvam.ai/api-reference/speech-to-text/transcribe/realtime/ws
  * WS /text-to-speech/ws https://docs.sarvam.ai/api-reference/text-to-speech/stream */
-export async function relay(env, lang, speaker, stt) {
+export async function relay(env, lang, speaker, stt, dictation = false) {
   const kind = stt ? "stt" : "tts";
   if (stt) await charge(env, 62);
   const pair = new WebSocketPair(),
@@ -39,7 +39,7 @@ export async function relay(env, lang, speaker, stt) {
         "?" +
         new URLSearchParams({
           model: catalog.stt.model,
-          language_code: lang + "-IN",
+          language_code: dictation ? "auto" : lang + "-IN",
           encoding: "linear16",
           sample_rate: "16000",
           endpointing: "vad",

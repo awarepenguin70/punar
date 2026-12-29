@@ -79,7 +79,7 @@ for (const phrase of [
 assert.ok(!delegatesChoice("Anything except flowers"));
 assert.match(suggestedGoal("Hand embroidery", "en"), /running stitch/);
 assert.match(suggestedGoal("Rangoli", "en"), /floor/);
-assert.match(suggestedGoal("Pottery", "en"), /Pottery/);
+assert.match(suggestedGoal("Pottery", "en"), /pinch pot/);
 const prompt =
   "Let’s focus on a running stitch. We’ll start from the basics. Shall we start together?";
 assert.ok(
@@ -90,3 +90,22 @@ assert.ok(
 );
 assert.ok(!isPlaybackEcho("Start", prompt));
 assert.ok(!isPlaybackEcho("I'd prefer a different stitch", prompt));
+for (const words of [
+  "I don't know",
+  "I don’t know, you choose",
+  "Can you choose for me?",
+  "Punar, pick for me",
+  "I'm not sure",
+  "मुझे नहीं पता",
+  "ನನಗೆ ಗೊತ್ತಿಲ್ಲ",
+  "எனக்கு தெரியாது",
+  "আমি জানি না",
+  "મને ખબર નથી",
+  "എനിക്കറിയില്ല",
+  "मला माहीत नाही",
+  "ମୁଁ ଜାଣିନି",
+  "ਮੈਨੂੰ ਨਹੀਂ ਪਤਾ",
+  "నాకు తెలియదు",
+])
+  assert.ok(delegatesChoice(words), words);
+assert.ok(!delegatesChoice("I don't know how to knit a scarf"));

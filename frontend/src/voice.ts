@@ -1,5 +1,6 @@
 import type { Lang } from "./i18n";
 interface Recognition {
+  interimResults: boolean;
   lang: string;
   start(): void;
   stop(): void;
@@ -19,9 +20,11 @@ export function capture(
   result: (x: string) => void,
   finish: () => void,
   error: () => void,
+  interim = false,
 ) {
   if (!EngineClass) throw Error();
   const engine = new EngineClass();
+  engine.interimResults = interim;
   engine.lang = lang + "-IN";
   engine.onresult = (e) => result(e.results[0][0].transcript.slice(0, 240));
   engine.onerror = (e) => {

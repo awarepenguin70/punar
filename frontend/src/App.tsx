@@ -1,3 +1,5 @@
+import { purpose } from "./purpose";
+import { dictate } from "./speechStream";
 import { journey, savedLearner } from "./journey";
 import { useInterview } from "./useInterview";
 import * as learner from "./learner";
@@ -421,6 +423,18 @@ export function App({
       {t.listen}
     </button>
   );
+  const dictation = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const cancel = () => dictation.current?.abort();
+    const visibility = () => {
+      if (document.hidden) cancel();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      cancel();
+    };
+  }, [mode, page]);
   function mic() {
     if (recording) {
       stop.current();
@@ -443,12 +457,42 @@ export function App({
             rec(false);
             explain(t.unavailable);
           },
+          true,
         );
         rec(true);
       } catch {
         rec(false);
         explain(t.unavailable);
       }
+      return;
+    }
+    if (realtime) {
+      const controller = new AbortController();
+      dictation.current = controller;
+      wait(true);
+      explain("");
+      void dictate(lang, controller.signal, type, (end) => {
+        stop.current = () => {
+          rec(false);
+          wait(true);
+          end();
+        };
+        wait(false);
+        rec(true);
+      })
+        .catch((e) => {
+          if (!controller.signal.aborted)
+            explain(
+              e.name === "NotAllowedError" ? copy.microphone : t.voiceFailed,
+            );
+        })
+        .finally(() => {
+          if (dictation.current === controller) {
+            dictation.current = null;
+            rec(false);
+            wait(false);
+          }
+        });
       return;
     }
     startTime.current = performance.now();
@@ -542,6 +586,15 @@ export function App({
   function submit() {
     if (mode === "intro") {
       if (voiceCart()) return;
+      if (
+        live &&
+        personalized &&
+        (learner.justPassion(input) || learner.delegatesChoice(input))
+      ) {
+        clear();
+        answerByText(input);
+        return;
+      }
       const cmd = intent(localCommand(input, lang));
       if (
         typeof cmd === "number" &&
@@ -1804,7 +1857,9 @@ export function App({
             <Mic />
             {chat.muted ? voiceLabels[lang][3] : voiceLabels[lang][2]}
           </button>
-          <span>{chat.partial}</span>
+          <span dir="auto" lang={lang}>
+            {chat.partial || heard}
+          </span>
         </div>
       )}
       {micBlocked && !chat.active && <p role="alert">{copy.microphone}</p>}
@@ -1819,6 +1874,7 @@ export function App({
               page === 0 &&
               (!plan ||
                 interviewing ||
+                learner.delegatesChoice(draft) ||
                 learner.justPassion(draft) ||
                 /learn |teach me |सीख|ಕಲಿ|கற்க/.test(draft.toLowerCase())) &&
               !mode &&
@@ -1949,6 +2005,9 @@ export function App({
       <textarea
         autoFocus
         id="answer"
+        dir="auto"
+        lang={lang}
+        readOnly={recording || busy}
         value={input}
         maxLength={240}
         placeholder={mode === "details" ? t.example : ""}
@@ -1956,6 +2015,7 @@ export function App({
       />
       <div className="row">
         {micBtn}
+
         <button disabled={locked || !input.trim()} onClick={submit}>
           {mode === "details" ? t.find : t.more}
           <ArrowRight />
@@ -2057,6 +2117,88 @@ export function App({
       </dl>
     );
   }
+  const [storyOpen, openStory] = useState(location.hash === "#purpose");
+  const story = purpose[lang];
+  useEffect(() => {
+    const onHash = () => {
+      silence();
+      dictation.current?.abort();
+      chat.stop();
+      openStory(location.hash === "#purpose");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [chat.stop]);
+  function closeStory() {
+    if (window.history.state?.punarPurpose) window.history.back();
+    else {
+      window.history.replaceState(
+        null,
+        "",
+        location.pathname + location.search,
+      );
+      silence();
+      openStory(false);
+    }
+    requestAnimationFrame(() =>
+      document.getElementById("purposeLink")?.focus(),
+    );
+  }
+  if (storyOpen)
+    return (
+      <main className="story">
+        <div className="row spread">
+          <span className="logo">punar</span>
+          <button className="light" onClick={closeStory}>
+            {t.close}
+          </button>
+        </div>
+        <article>
+          <h1
+            tabIndex={-1}
+            ref={(node) => {
+              if (node && !node.dataset.focused) {
+                node.dataset.focused = "1";
+                node.focus();
+              }
+            }}
+          >
+            {story[0]}
+          </h1>
+          <div className="row">
+            {read(story.slice(1).join(" "))}
+            {busy && t.wait}
+            {error && t.error}
+            {audio && <audio ref={player} src={audio} controls />}
+            {(audio || speaking) && <button onClick={silence}>{t.stop}</button>}
+          </div>
+          <p className="storyLead">{story[1]}</p>
+          <p>
+            {story[2]}{" "}
+            <a
+              href="https://link.springer.com/article/10.1186/s12889-026-30879-8"
+              rel="noopener noreferrer"
+            >
+              LASI ↗
+            </a>
+          </p>
+          <p>
+            {story[3]}{" "}
+            <a
+              href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=2240723"
+              rel="noopener noreferrer"
+            >
+              PIB ↗
+            </a>
+          </p>
+          <p>{story[4]}</p>
+          <p>{story[5]}</p>
+          <strong>Rahul Prasad</strong>
+        </article>
+        <button onClick={closeStory}>{t.close}</button>
+      </main>
+    );
   const options = s.choices?.options ?? cards.map((c) => c.hobby);
   return (
     <>
@@ -2066,7 +2208,26 @@ export function App({
             <Flower2 />
             punar
           </button>
-          <span className="tag">{t.tag}</span>
+          <div className="whyLink">
+            <span className="tag">{t.tag}</span>
+            <button
+              id="purposeLink"
+              className="light"
+              disabled={locked}
+              onClick={() => {
+                silence();
+                window.history.pushState(
+                  { punarPurpose: true },
+                  "",
+                  "#purpose",
+                );
+                openStory(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              {story[0]}
+            </button>
+          </div>
           <label className="language">
             <Globe size={19} />
             <select
@@ -2099,7 +2260,7 @@ export function App({
           {copy.offline}
         </aside>
       )}
-      {!welcomeScreen && navigatorBar}
+      {!welcomeScreen && !mode && navigatorBar}
       {practice && !chat.active && (
         <aside className="practiceBanner">
           <strong>{t.localCheckout}</strong>

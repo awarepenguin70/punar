@@ -1,3 +1,4 @@
+import { catalog } from "./catalog";
 import { useState } from "react";
 import * as learner from "./learner";
 import { welcome, accepts, declines } from "./welcome";
@@ -58,7 +59,18 @@ export function useInterview(
       setCandidateKind("");
       return promptLearner({ ...profileDraft, kind: candidateKind });
     }
-    if (stage === "kind" && learner.delegatesChoice(words)) {
+    const unsure = learner.delegatesChoice(words);
+    if (stage === "passion" && unsure) {
+      const passion = catalog(lang)[2].hobby.name;
+      const kind = learner.suggestedGoal(passion, lang);
+      const draft = { ...learner.empty, passion, kind };
+      return promptLearner(
+        draft,
+        (lang === "en" ? "How about " + kind + "? " : kind + ". ") +
+          learner.question(draft, lang),
+      );
+    }
+    if (stage === "kind" && unsure) {
       setCandidateKind("");
       return promptLearner({
         ...profileDraft,
@@ -72,7 +84,9 @@ export function useInterview(
       )
     )
       return promptLearner({ ...profileDraft, experience: plain });
-    if (stage === "experience" && (yes || learner.delegatesChoice(words))) {
+    if (stage === "experience" && unsure)
+      return promptLearner({ ...profileDraft, experience: t.begin });
+    if (stage === "experience" && yes) {
       if (
         yes &&
         lang === "en" &&
@@ -110,8 +124,7 @@ export function useInterview(
             ? t.replace
             : guideVoice.start,
       );
-    if (stage === "ready" && learner.delegatesChoice(words))
-      return clarifyStart();
+    if (stage === "ready" && unsure) return clarifyStart();
     const name = learner.justPassion(words);
     if (name && name.toLowerCase() === profileDraft.passion.toLowerCase())
       return stage === "ready" ? clarifyStart() : promptLearner(profileDraft);

@@ -1,3 +1,4 @@
+import { voiceSocket, sendFrame } from "./speechStream";
 import { isPlaybackEcho } from "./echo";
 import type { Options, Phase } from "./conversation";
 import { localCommand } from "./i18n";
@@ -19,16 +20,8 @@ export async function converse(
   const source = ctx.createMediaStreamSource(stream),
     node = new AudioWorkletNode(ctx, "punar-mic");
   source.connect(node).connect(ctx.destination);
-  const socket = (kind: string) => {
-    const u = new URL("/api/voice/stream", location.href);
-    u.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    u.search = new URLSearchParams({
-      kind,
-      lang: current().lang,
-      speaker: current().speaker || "",
-    }).toString();
-    return new WebSocket(u);
-  };
+  const socket = (kind: "stt" | "tts") =>
+    voiceSocket(kind, current().lang, current().speaker);
   return new Promise<string>((resolve) => {
     let stt: WebSocket | undefined,
       tts: WebSocket | undefined,
@@ -258,7 +251,7 @@ export async function converse(
       let energy = 0;
       for (const n of data) energy += n * n;
       if (energy / data.length > 500 ** 2) lastSpeech = performance.now();
-      stt.send(btoa(String.fromCharCode(...new Uint8Array(data.buffer))));
+      sendFrame(stt, data);
     };
     connect();
   });

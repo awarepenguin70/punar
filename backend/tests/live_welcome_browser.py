@@ -1,9 +1,13 @@
 """Opt-in real Sarvam audio test. Uses credits on the supplied Worker origin."""
 
+import array
+import sys
+import wave
 from pathlib import Path
-import httpx, wave, array, sys
-from playwright.sync_api import sync_playwright
 from tempfile import TemporaryDirectory
+
+import httpx
+from playwright.sync_api import sync_playwright
 
 tmp = TemporaryDirectory()
 root = Path(tmp.name)
@@ -83,6 +87,9 @@ with sync_playwright() as pw:
 
     p.on("response", track_plan)
     p.goto(base)
+    p.locator(".arrivalChoices > button, [data-session]").first.wait_for(timeout=10000)
+    if p.locator(".arrivalChoices > button").count():
+        p.locator(".arrivalChoices > button").click()
     p.locator("[data-session]").first.click(timeout=8000)
     p.locator(".intake").wait_for(timeout=17000)
     assert not p.locator(".guidedLesson").count()

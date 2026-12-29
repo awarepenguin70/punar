@@ -38,19 +38,20 @@ async function googleButton() {
     });
   return id()!;
 }
+export type AccountStatus = { signedIn: boolean; clientId: string | null };
 export function AccountMenu({
   lang,
   disabled,
   prepare,
+  account,
+  enterGuest,
 }: {
   lang: Lang;
   disabled: boolean;
   prepare: () => Promise<void>;
+  account: AccountStatus;
+  enterGuest?: () => void;
 }) {
-  const [account, setAccount] = useState<{
-    signedIn: boolean;
-    clientId: string | null;
-  }>();
   const dialog = useRef<HTMLDialogElement>(null),
     slot = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false),
@@ -58,14 +59,58 @@ export function AccountMenu({
     [guest, setGuest] = useState(sessionStorage.getItem("guest") === "yes");
   const [sign, enter, logout, visitor] = actions[lang],
     t = labels(lang);
+  const [shown, show] = useState(false);
+  const landing = !!enterGuest;
+  const displayGoogle = landing || shown;
+  const [ready, setReady] = useState(false);
+  const callback = useRef(change);
+  callback.current = change;
   useEffect(() => {
-    json("/api/account")
-      .then((a) => {
-        if (typeof a.signedIn === "boolean") setAccount(a);
-      })
-      .catch(() => {});
-  }, []);
-  if (!account) return null;
+    if (!displayGoogle || !account.clientId || account.signedIn) return;
+    const container = slot.current!;
+    let active = true;
+    const client_id = account.clientId;
+    async function mount() {
+      setReady(false);
+      fail(false);
+      try {
+        const [id, { nonce }] = await Promise.all([
+          googleButton(),
+          json("/api/account/challenge", {}),
+        ]);
+        if (!active) return;
+        id.initialize({
+          client_id,
+          nonce,
+          callback: ({ credential }) => {
+            if (active) void callback.current("google", { credential });
+          },
+        });
+        id.renderButton(container, {
+          size: "large",
+          theme: "outline",
+          shape: "pill",
+          locale: lang,
+          text: "signin_with",
+          width: String(
+            Math.min(
+              372,
+              container.parentElement!.clientWidth,
+              window.innerWidth - 54,
+            ),
+          ),
+        });
+        setReady(true);
+      } catch {
+        if (active) fail(true);
+      }
+    }
+    void mount();
+    return () => {
+      active = false;
+      container.replaceChildren();
+    };
+  }, [displayGoogle, account.clientId, account.signedIn, lang]);
   async function change(path: string, body = {}) {
     setBusy(true);
     try {
@@ -79,34 +124,10 @@ export function AccountMenu({
       setBusy(false);
     }
   }
-  async function open() {
-    const d = dialog.current!;
-    d.showModal();
+  function open() {
+    dialog.current?.showModal();
+    show(true);
     fail(false);
-    if (!account?.clientId || account.signedIn) return;
-    slot.current!.replaceChildren();
-    try {
-      const [id, { nonce }] = await Promise.all([
-        googleButton(),
-        json("/api/account/challenge", {}),
-      ]);
-      if (!d.open) return;
-      id.initialize({
-        client_id: account.clientId,
-        nonce,
-        callback: ({ credential }) => {
-          if (d.open) void change("google", { credential });
-        },
-      });
-      id.renderButton(slot.current!, {
-        size: "large",
-        theme: "outline",
-        locale: lang,
-        text: "signin_with",
-      });
-    } catch {
-      fail(true);
-    }
   }
   const message =
     lang === "hi"
@@ -120,6 +141,42 @@ export function AccountMenu({
       : lang === "kn"
         ? "Google ಸೈನ್ ಇನ್ ಈಗ ಲಭ್ಯವಿಲ್ಲ."
         : "Google sign-in is currently unavailable.";
+  const choices = (
+    <>
+      {account.clientId ? (
+        <div className="googleSlot" ref={slot} aria-busy={!ready && !failed} />
+      ) : (
+        <p>{unavailable}</p>
+      )}
+      <button
+        disabled={busy}
+        onClick={() => {
+          sessionStorage.setItem("guest", "yes");
+          setGuest(true);
+          dialog.current?.close();
+          enterGuest?.();
+          requestAnimationFrame(() =>
+            document.querySelector<HTMLElement>("[data-session]")?.focus(),
+          );
+        }}
+      >
+        {enter}
+      </button>
+    </>
+  );
+  const status = (
+    <>
+      {failed && <p role="alert">{t.error}</p>}
+      {busy && <p role="status">{t.wait}</p>}
+    </>
+  );
+  if (landing)
+    return (
+      <>
+        {choices}
+        {status}
+      </>
+    );
   return (
     <>
       <button
@@ -135,6 +192,7 @@ export function AccountMenu({
         className="accountModal"
         aria-labelledby="loginTitle"
         ref={dialog}
+        onClose={() => show(false)}
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
@@ -146,23 +204,9 @@ export function AccountMenu({
             {logout}
           </button>
         ) : (
-          <>
-            {account.clientId ? <div ref={slot} /> : <p>{unavailable}</p>}
-            <button
-              disabled={busy}
-              onClick={() => {
-                sessionStorage.setItem("guest", "yes");
-                setGuest(true);
-                dialog.current?.close();
-                document.querySelector<HTMLElement>("[data-session]")?.focus();
-              }}
-            >
-              {enter}
-            </button>
-          </>
+          choices
         )}
-        {failed && <p role="alert">{t.error}</p>}
-        {busy && <p role="status">{t.wait}</p>}
+        {status}
         <button
           className="light"
           disabled={busy}

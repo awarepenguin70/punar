@@ -1,3 +1,4 @@
+import type { AccountStatus } from "./AccountMenu";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import { App, type State } from "./App";
@@ -9,6 +10,7 @@ export type { State } from "./App";
 
 type Health = { voice: boolean; realtime?: boolean; interview?: boolean };
 function Bootstrap() {
+  const [account, setAccount] = useState<AccountStatus | null>();
   const [state, setState] = useState<State>();
   const [health, setHealth] = useState<Health>();
   const [store, setStore] = useState<Store>({
@@ -21,6 +23,10 @@ function Bootstrap() {
     json("/api/state")
       .then((saved) => {
         setState(saved);
+        request("/api/account", undefined, "GET", undefined, 6000)
+          .then((r) => r.json())
+          .then((a) => setAccount(typeof a?.signedIn === "boolean" ? a : null))
+          .catch(() => setAccount(null));
         return request("/api/shop", undefined, "GET", undefined, 6000)
           .then((r) => r.json())
           .then(setStore)
@@ -38,7 +44,7 @@ function Bootstrap() {
         Retry · फिर कोशिश करें · ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ · மீண்டும் முயலுங்கள்
       </button>
     );
-  if (!state || !health)
+  if (!state || !health || account === undefined)
     return (
       <main aria-busy="true" role="status">
         Punar · {labels(state?.lang ?? "en").wait}
@@ -46,6 +52,7 @@ function Bootstrap() {
     );
   return (
     <App
+      account={account}
       realtime={!!health.realtime}
       personalized={!!(health.interview || health.realtime)}
       initial={state}

@@ -1,0 +1,173 @@
+.arrival {
+  max-width: 1140px;
+  width: 90%;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 0;
+}
+.arrivalBar,
+.arrivalBar .logo,
+.arrivalListen,
+.arrivalChoices {
+  display: flex;
+  align-items: center;
+}
+.arrivalBar .language {
+  background: var(--paper);
+}
+.arrivalBody {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(30px, 7vw, 100px);
+}
+.arrivalArt {
+  position: relative;
+  margin: 10px;
+  transform: rotate(-2deg);
+}
+.arrivalArt img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 48% 48% 9% 9%;
+  box-shadow: 0 15px 40px #713a181c;
+}
+.arrivalArt:after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 2px dashed #ae5639;
+  border-radius: 48% 48% 10% 10%;
+  pointer-events: none;
+}
+.arrivalCopy {
+  min-width: 0;
+  max-width: 490px;
+}
+.arrivalCopy h1 {
+  color: var(--green);
+  font:
+    600 clamp(36px, 4.5vw, 64px)/1.17 Georgia,
+    serif;
+  letter-spacing: normal;
+  margin: 0;
+  text-wrap: balance;
+}
+.arrival:lang(en) h1 {
+  letter-spacing: -0.035em;
+}
+.arrivalCopy em {
+  color: var(--clay);
+  display: block;
+  font-weight: 500;
+}
+.arrivalCopy p {
+  font-size: clamp(19px, 1.65vw, 23px);
+  margin: 18px 0 6px;
+  max-width: 38ch;
+}
+.arrivalListen {
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 4px 0 21px;
+}
+.arrivalListen button {
+  border-radius: 28px;
+  background: var(--mint);
+  padding: 10px 20px;
+  text-decoration: none;
+  gap: 10px;
+}
+.arrivalChoices {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  max-width: 372px;
+}
+.arrivalChoices > button {
+  min-height: 55px;
+  border-radius: 30px;
+  font-size: 19px;
+  white-space: normal;
+}
+.arrivalChoices .googleSlot {
+  min-height: 44px;
+  display: grid;
+  place-content: center;
+}
+.arrivalNote.arrivalNote {
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.55;
+  max-width: 39ch;
+  font-weight: 500;
+}
+.arrival #purposeLink {
+  align-self: center;
+  gap: 8px;
+}
+.arrival #purposeLink svg {
+  color: var(--clay);
+}
+@media (max-width: 780px) {
+  .arrival {
+    gap: 16px;
+    padding: 12px 0;
+    max-width: 520px;
+  }
+  .arrivalBar .logo {
+    font-size: 33px;
+  }
+  .arrivalBar .logo svg {
+    width: 28px;
+  }
+  .arrivalBody {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .arrivalArt {
+    width: clamp(132px, 24svh, 225px);
+    margin: 6px;
+    transform: none;
+  }
+  .arrivalArt img {
+    border-radius: 50%;
+  }
+  .arrivalArt:after {
+    inset: -6px;
+    border-radius: 50%;
+  }
+  .arrivalCopy {
+    text-align: center;
+    width: 100%;
+  }
+  .arrivalCopy h1 {
+    font-size: clamp(30px, 8.3vw, 42px);
+  }
+  .arrivalCopy p {
+    margin: 12px auto 6px;
+    font-size: 18px;
+    line-height: 1.42;
+  }
+  .arrivalListen {
+    justify-content: center;
+    margin: 6px 0 14px;
+  }
+  .arrivalChoices {
+    margin: auto;
+    gap: 10px;
+  }
+  .arrivalChoices > button {
+    min-height: 50px;
+    padding: 9px 6px;
+    font-size: 17px;
+  }
+  .arrivalNote.arrivalNote {
+    font-size: 16px;
+  }
+}

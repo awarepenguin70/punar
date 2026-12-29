@@ -151,7 +151,7 @@ export default {
       const file = assets[url.pathname === "/" ? "/index.html" : url.pathname];
       const res = Array.isArray(file)
         ? new Response(
-            file[0] === "image/png"
+            file[0].startsWith("image/")
               ? Uint8Array.from(atob(file[1]), (c) => c.charCodeAt(0))
               : file[1],
             { headers: { "Content-Type": file[0] } },

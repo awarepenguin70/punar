@@ -1,4 +1,5 @@
-import { AccountMenu } from "./AccountMenu";
+import { WelcomePage } from "./WelcomePage";
+import { AccountMenu, type AccountStatus } from "./AccountMenu";
 import { PassionRail } from "./PassionRail";
 import { starter } from "./starters";
 import { purpose, narrator } from "./purpose";
@@ -112,12 +113,14 @@ const voiceLabels: Record<string, string[]> = {
   te: ["కలుపుతోంది…", "మళ్లీ కలుపుతోంది…", "మైక్ ఆఫ్", "మైక్ ఆన్", "వింటున్నాను…"],
 };
 export function App({
+  account,
   realtime,
   personalized,
   initial,
   live,
   inventory,
 }: {
+  account: AccountStatus | null;
   initial: State;
   live: boolean;
   realtime: boolean;
@@ -2161,6 +2164,9 @@ export function App({
     );
   }
 
+  const [entered, enter] = useState(
+    () => sessionStorage.getItem("guest") === "yes",
+  );
   const story = purpose[lang];
   useEffect(() => {
     const onHash = () => {
@@ -2259,6 +2265,54 @@ export function App({
         <button onClick={closeStory}>{t.close}</button>
       </main>
     );
+  if (
+    account &&
+    !account.signedIn &&
+    !entered &&
+    !plan &&
+    page === 0 &&
+    !s.choices
+  )
+    return (
+      <WelcomePage
+        lang={lang}
+        select={(l) => {
+          silence();
+          changeLanguage(l);
+        }}
+        listen={(words) => (
+          <>
+            {audio || speaking ? (
+              <button onClick={silence}>
+                <Square />
+                {t.stop}
+              </button>
+            ) : (
+              read(words)
+            )}
+            {audio && <audio ref={player} src={audio} onEnded={silence} />}
+            {busy && t.wait}
+            {error && t.error}
+          </>
+        )}
+      >
+        <AccountMenu
+          key="welcome"
+          lang={lang}
+          account={account}
+          disabled={busy}
+          prepare={async () => {
+            silence();
+            await queue.current;
+          }}
+          enterGuest={() => {
+            silence();
+            enter(true);
+            window.scrollTo(0, 0);
+          }}
+        />
+      </WelcomePage>
+    );
   const options = s.choices?.options ?? cards.map((c) => c.hobby);
   return (
     <>
@@ -2288,8 +2342,9 @@ export function App({
               {story[0]}
             </button>
           </div>
-          {!practice && (
+          {account && !practice && (
             <AccountMenu
+              account={account}
               lang={lang}
               disabled={locked || chat.active || paying}
               prepare={async () => {

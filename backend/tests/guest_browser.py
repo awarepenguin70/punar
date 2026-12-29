@@ -14,9 +14,32 @@ with sync_playwright() as pw:
         lambda r: r.fulfill(json={"signedIn": False, "clientId": None}),
     )
     p.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
-    p.locator(".accountButton").click()
+    p.locator(".arrival").wait_for()
+    for lang in p.locator(".arrival select option").evaluate_all(
+        "ops=>ops.map(o=>o.value)"
+    ):
+        p.locator(".arrival select").select_option(lang)
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), lang
+    p.locator(".arrival select").select_option("en")
+    p.locator("#purposeLink").click()
+    p.locator(".story button").first.click()
+    expect(p.locator(".arrival h1")).to_contain_text("begin again")
+
     p.get_by_text("Continue as guest", exact=True).click()
     expect(p.locator(".accountButton")).to_have_text("Guest")
+    p.reload()
+    expect(p.locator(".accountButton")).to_have_text("Guest")
+    # A returning member bypasses the welcome screen. Logout clears guest entry.
+    p.route("**/api/account", lambda r: r.fulfill(json={"signedIn": True}))
+    p.reload()
+    expect(p.locator(".accountButton")).to_have_text("Google")
+    p.locator(".accountButton").click()
+    p.unroute("**/api/account")
+    p.route("**/api/account", lambda r: r.fulfill(json={"signedIn": False}))
+    p.route("**/api/account/logout", lambda r: r.fulfill(json={"ok": True}))
+    p.locator(".accountModal button").first.click()
+    p.locator(".arrival").wait_for()
+    p.get_by_text("Continue as guest", exact=True).click()
     assert not p.locator('a[href*="demo.mp4"]').count()
     rail = p.locator(".passionRail")
     expect(rail.locator("article")).to_have_count(9)

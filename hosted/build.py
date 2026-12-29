@@ -19,7 +19,7 @@ assets = {
     "/" + str(f.relative_to(root)): [
         mimetypes.guess_type(str(f))[0],
         base64.b64encode(f.read_bytes()).decode()
-        if f.suffix == ".png"
+        if f.suffix in {".png", ".jpg"}
         else f.read_text(),
     ]
     for f in root.rglob("*")

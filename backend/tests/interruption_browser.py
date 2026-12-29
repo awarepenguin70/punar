@@ -38,6 +38,13 @@ with sync_playwright() as pw:
     )
     p.route("**/api/voice/transcribe*", respond)
     p.add_init_script("""window.calls=0;
+    // The UI enters "talking" when playback is scheduled, 120 ms before audio.
+    // Inject echo only once the speaker has actually begun on its audio clock.
+    const play = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(when,...args){
+      window.playing=()=>this.context.currentTime>when+0.1;
+      return play.call(this,when,...args);
+    };
     navigator.mediaDevices.getUserMedia=async()=>{
       window.calls++;
       const ctx=new AudioContext();
@@ -58,6 +65,7 @@ with sync_playwright() as pw:
     for i in range(5):
         talking.wait_for()
         if i == 0:
+            p.wait_for_function("()=>window.playing?.()")
             p.evaluate("tone(200)")
             p.wait_for_timeout(850)
             assert talking.is_visible()

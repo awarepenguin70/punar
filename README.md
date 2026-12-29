@@ -4,17 +4,53 @@
 
 **Rahul Prasad** · Team **Solo** · Discord **awarepenguin70** · [Twitter / X @awarepenguin70](https://x.com/awarepenguin70)
 
-[**Try Punar with live Sarvam voice**](https://punar-sarvamaihackathon.pages.dev) · [Practice version](https://awarepenguin70.github.io/punar/) · [Language guide](#language-guide) · [Six Sarvam integrations](#built-with-sarvam) · [Tests](#tests)
+[**Try Punar with live Sarvam voice**](https://punar-sarvamaihackathon.pages.dev) · [Practice version](https://awarepenguin70.github.io/punar/) · [Language guide](#language-guide) · [Six Sarvam integrations](#sarvam-apis-used) · [Tests](#tests)
 
 A mother who spent years making time for her family may now have twenty minutes to herself. Finding a tutorial, remembering which materials she owns and picking up yesterday’s stitch can take longer than that. Punar puts those steps in one place. A finished gift is a complete outcome. Selling it is optional.
 
 **Learn a New Skill** · [Watch the Hindi walkthrough](demo/Punar-Hindi.mp4) · [English captions](demo/Punar-Hindi.en.srt) · [15-second sample](demo/Punar-Checkpoint-2.mp4)
 
+## Sarvam APIs used
+
+Start in [the proxy](backend/sarvam_proxy/README.md). Both backends read the same [endpoint and model catalogue](backend/sarvam_proxy/catalog.json). Frontend requests stay on Punar’s origin. The live Worker also relays audio over WebSockets.
+
+| Learner feature | Endpoint | Model | Worker / FastAPI proxy function |
+|---|---|---|---|
+| Dictate a short recording | POST /speech-to-text | saaras:v4 | [transcribe](backend/sarvam_proxy/worker/stt.mjs) / [transcribe](backend/sarvam_proxy/stt.py) |
+| Listen continuously and detect interruptions | WS /speech-to-text-realtime/ws | saaras:v4 | [relay](backend/sarvam_proxy/worker/stream.mjs) · Worker only |
+| Hear a lesson or preview a voice | POST /text-to-speech | bulbul:v4-flash | [speech](backend/sarvam_proxy/worker/tts.mjs) / [speak](backend/sarvam_proxy/tts.py) |
+| Stream a spoken answer | WS /text-to-speech/ws | bulbul:v4-flash | [relay](backend/sarvam_proxy/worker/stream.mjs) · Worker only |
+| Identify requests for help | POST /v2/systemone | sarvam-prism | [classify](backend/sarvam_proxy/worker/decisions.mjs) / [guidance_request](backend/sarvam_proxy/decisions.py) |
+| Interview, lessons, navigation and coaching | POST /v2/chat/completions | sarvam-105b | [complete](backend/sarvam_proxy/worker/chat.mjs) / [complete](backend/sarvam_proxy/chat.py) |
+| Draft a listing for review | POST /v2/chat/completions | deepseekv4.1-flash-1214 | [complete](backend/sarvam_proxy/worker/chat.mjs) / [complete](backend/sarvam_proxy/chat.py) |
+| Translate a public listing | POST /translate | mayura:v1 | [translate](backend/sarvam_proxy/worker/translate.mjs) / [translate_listing](backend/sarvam_proxy/translate.py) |
+
+## Architecture
+
+~~~mermaid
+flowchart LR
+  UI[React] --> API[Punar HTTP client or audio socket]
+  API -->|live| Pages[Pages binding]
+  Pages --> Worker[Worker routes]
+  API -->|local| Local[FastAPI routes]
+  Worker --> JS[Hosted services]
+  Local --> PY[Python services]
+  JS --> D1[(D1)]
+  PY --> DB[(SQLite)]
+  JS --> Proxy[backend/sarvam_proxy]
+  PY --> Proxy
+  Proxy --> Sarvam[Sarvam]
+~~~
+
+Follow a learner’s first answer through [the interview](frontend/src/useInterview.ts), [the API client](frontend/src/api/assistant.ts), [Worker routes](hosted/api.mjs), [the welcome service](hosted/welcome.mjs) and [chat](backend/sarvam_proxy/worker/chat.mjs). Locally, [FastAPI](backend/main.py) uses [the assistant service](backend/services/assistant.py). Both discard profile facts absent from the learner’s words. The UI asks for missing details and waits for confirmation.
+
+[Run locally](#try-it-locally) · [Run the realtime Worker](#reproduce-the-hosted-build) · [Automated tests](#tests)
+
 ### Live demo
 
 Open the live link in Chrome, tap **Talk to punar** and allow microphone access. Say “I want to learn rangoli.” Tell Punar what kind, for example “Floral designs on the floor,” and what you already know. Confirm the plan to start. Checkout is simulated. Listings are public. Keep the same browser and cookies to return to your progress.
 
-The hosted Worker uses server secrets, D1 and a Pages service binding. Sarvam calls share a one-time estimated ₹160 usage allowance and stop by 31 December 2026 at 00:00 UTC. The practice version below remains available independently.
+The Worker reads VOICE_END and VOICE_LIMIT_PAISE from cloudflare/wrangler.jsonc. GET /health reports ready, expired, budget or unconfigured. This estimate is not a provider billing guarantee. The hosted Worker uses server secrets, D1 and a Pages service binding. Sarvam calls share a one-time estimated ₹160 usage allowance and stop by 31 December 2026 at 00:00 UTC. The practice version below remains available independently.
 
 ### Public practice site
 
@@ -67,7 +103,7 @@ Start Hand embroidery. “Add everything I need” quotes ₹277 in sample price
 
 * With both payment variables empty, use Review order → Practise checkout. This is a local SQLite simulation. It creates a practice receipt and clears the matching cart.
 * To use [Razorpay Standard Checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/), add the **test** Key ID and secret to the ignored .env and restart the backend with that environment. Confirm that the cart says Razorpay test mode. Review the order, tap the test payment button, and use Razorpay’s test methods. Cancellation retains the cart. Invalid or live key configurations disable checkout.
-* The [server](backend/checkout.py) recomputes the amount in paise, creates the provider order, checks callback signatures and fetches the payment to verify order, amount, currency and capture. If capture is pending, use Check payment in the same tab. The browser receives the public key ID only. No checkout submits by voice.
+* The [server](backend/services/checkout.py) recomputes the amount in paise, creates the provider order, checks callback signatures and fetches the payment to verify order, amount, currency and capture. If capture is pending, use Check payment in the same tab. The browser receives the public key ID only. No checkout submits by voice.
 * Both modes are exercises. There is no charge, shipment, retailer integration or automatic update to supplies owned or seller earnings. Receipts are per session and reset clears them. Do not use real payment details. No webhook reconciliation is implemented for interrupted callbacks. The test gateway has been exercised with mocked responses only.
 
 ## Cloudflare live deployment
@@ -84,9 +120,9 @@ The live greeting is open-ended in all eleven languages. Bulbul uses a 0.88 pace
 
 Pages serves the full React build. Only /api/* and /health enter the Pages function. Its PUNAR service binding forwards the original HTTPS request or WebSocket upgrade to the Worker. The Worker checks the public origin and Secure HttpOnly cookie. No cross-origin credential sharing is required. The workers.dev endpoint exposes health only. D1 holds progress, practice receipts, public listings, JPEG photos, private messages, video cache and usage counters.
 
-An AudioWorklet sends 100 ms mono 16 kHz PCM16 frames to [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming). Native VAD uses 220 ms minimum speech, 300 ms pre-roll and 1,100 ms end silence. Captions use partials. Only new final utterance indices start actions. A short delay extends to 1.1 seconds for some unfinished phrases. This heuristic can miss long pauses. Speech start cancels the old turn, drops queued audio and closes its synthesis socket. Browser echo cancellation helps but loudspeaker bleed is possible.
+An AudioWorklet sends 100 ms mono 16 kHz PCM16 frames to [Saaras v4](backend/sarvam_proxy/README.md). Native VAD uses 220 ms minimum speech, 300 ms pre-roll and 1,100 ms end silence. Captions use partials. Only new final utterance indices start actions. A short delay extends to 1.1 seconds for some unfinished phrases. This heuristic can miss long pauses. Speech start cancels the old turn, drops queued audio and closes its synthesis socket. Browser echo cancellation helps but loudspeaker bleed is possible.
 
-Simple commands run directly. Ambiguous instructions use Prism and Sarvam 105B with screen context. Structured actions wait for validation. Coaching can stream the first complete sentence from chat SSE before the final cue. [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/streaming-api/web-socket) streams linear16 into scheduled Web Audio buffers. The 261 persona IDs are a snapshot of the [streaming schema](https://docs.sarvam.ai/api-reference/text-to-speech/stream). English–Hindi personas appear under both languages. Recheck the schema when updating the model. REST remains available for previews and single reads.
+Simple commands run directly. Ambiguous instructions use Prism and Sarvam 105B with screen context. Structured actions wait for validation. The proxy reads coaching deltas from SSE. Punar speaks only after the complete cue passes validation. [Bulbul v4 Flash](backend/sarvam_proxy/README.md) streams linear16 into scheduled Web Audio buffers. The 261 persona IDs are a snapshot of the [streaming schema](backend/sarvam_proxy/README.md). English–Hindi personas appear under both languages. Recheck the schema when updating the model. REST remains available for previews and single reads.
 
 ### Reproduce the hosted build
 
@@ -94,12 +130,13 @@ Use Node 22.16+ with node:sqlite, npm, Python 3.12 and an activated environment 
 
 ```sh
 bash cloudflare/build.sh
+python -m hosted.build  # include the UI for local standalone development
 npx wrangler@4 d1 execute punar-live -c cloudflare/wrangler.jsonc --local --file hosted/drizzle/0000_punar.sql
 npx wrangler@4 d1 execute punar-live -c cloudflare/wrangler.jsonc --local --file cloudflare/0001_photos.sql
 npx wrangler@4 dev -c cloudflare/wrangler.jsonc --local --port 8757
 ```
 
-Visit http://localhost:8757 for the full Worker build. Put only SARVAM_API_KEY and YOUTUBE_API_KEY in ignored cloudflare/.dev.vars. The local and production databases are separate. Apply both SQL files once to a new remote database using --remote instead of --local. Never reset the lifetime ledger during updates.
+Visit http://localhost:8757 for the full Worker build. Put only the two provider keys from .env.example in ignored cloudflare/.dev.vars. The local and production databases are separate. Apply both SQL files once to a new remote database using --remote instead of --local. Never reset the lifetime ledger during updates.
 
 ```sh
 bash cloudflare/build.sh
@@ -112,7 +149,7 @@ Verify both health URLs and open the production Pages origin. Preview hostnames 
 
 ### Operating limits
 
-Hosting targets the [Workers Free limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 Free limits](https://developers.cloudflare.com/d1/platform/limits/). Pages dynamic requests and Worker calls consume quotas. No R2, paid plan or automatic top-up is required. The demo reserves estimated usage before outbound calls. Streaming transcription reserves 62 paise per started minute and synthesis reserves 0.25 paise per character plus 2 paise per request. Actual billing depends on [Sarvam pricing](https://docs.sarvam.ai/api/getting-started/pricing). These are conservative application estimates, not billing controls. Other deployments have independent ledgers.
+Hosting targets the [Workers Free limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 Free limits](https://developers.cloudflare.com/d1/platform/limits/). Pages dynamic requests and Worker calls consume quotas. No R2, paid plan or automatic top-up is required. The demo reserves estimated usage before outbound calls. Streaming transcription reserves 62 paise per started minute and synthesis reserves 0.25 paise per character plus 2 paise per request. Actual billing depends on [Sarvam pricing](backend/sarvam_proxy/README.md). These are conservative application estimates, not billing controls. Other deployments have independent ledgers.
 
 Sessions stop after 15 minutes, extended silence or leaving the tab. STT reconnects after five minutes of audio, with bounded recovery after network errors. Silence while connected may use credits. Per-minute IP and session counters limit abuse. The app logs timing and error events without raw audio or transcript text. This is a public demo without verified seller identity, moderation staff, real checkout or account recovery. Do not publish personal details.
 
@@ -138,7 +175,7 @@ python -m uvicorn backend.main:app --port 8173 --no-access-log
 
 | Variable | Meaning |
 |---|---|
-| SARVAM_API_KEY | Optional server secret enabling six Sarvam integrations |
+| the voice server key listed in .env.example | Optional server secret enabling six Sarvam integrations |
 | RAZORPAY_KEY_ID | Test Key ID beginning with rzp_test_ |
 | RAZORPAY_KEY_SECRET | Matching test secret, backend only |
 | YOUTUBE_API_KEY | Optional server key with YouTube Data API v3 enabled |
@@ -168,34 +205,6 @@ Choose a language with the globe at the top. The three starter projects, nine le
 
 The seven additional [language packs](frontend/src/locales) were machine translated and checked for completeness. All eleven voices were tested with a short synthetic speech round trip through Bulbul and Saaras. This checks API compatibility. Native speakers should still review phrasing, accents and real-room performance.
 
-## Built with Sarvam
-
-The [React interaction flow](frontend/src/main.tsx) calls the [FastAPI routes](backend/main.py). All provider requests live in [providers.py](backend/providers.py).
-
-* [Sarvam Prism](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) checks unmatched requests before navigation. Try “I can’t get this thread through the tiny hole.” A high-confidence request for an explanation goes to the coach, which can point to an existing control. Prism never changes the cart or lesson. If it times out, normal navigation takes over.
-* [Token Factory](https://docs.sarvam.ai/api/getting-started/pricing) runs DeepSeek V4.1 Flash 1214 for an editable sales description. Start a project, open My earnings and choose Write a description. A fallback uses Sarvam 105B if the drafting model is unavailable. Publishing remains a separate manual action.
-* [Mayura v1](https://docs.sarvam.ai/api-reference/text/translate-text) translates a maker’s description on request. Open Community, select a language and choose Translate for me, then Listen. The [listing route](backend/market.py) sends the description of an unsold listing, excluding private enquiries, photo, price and title. The [buyer view](frontend/src/Market.tsx) keeps the original visible. To reproduce, publish a fictional listing from My earnings in a separate browser profile on the same server.
-* [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api) transcribes up to 30 seconds of [mono browser audio](frontend/src/audio.ts). Review or edit the transcript before submitting. The server checks WAV size, rate and duration. It keeps no audio file.
-* [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions) uses V2 chat completions in JSON mode for three recommendations, a project with supplies and milestones, step help and a listing draft. [Pydantic schemas](backend/models.py) check the returned data. The model cannot open links or execute actions.
-* [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) reads recommendations, steps, guidance and payment education using language-specific voices. Native playback controls support pause and replay. Close stops playback. Text stays available after failure.
-
-### Local FastAPI architecture
-
-```mermaid
-flowchart LR
- Browser[React and TypeScript] -->|same origin| API[FastAPI]
- API -->|hashed session ID| DB[(SQLite)]
- API -->|WAV| STT[Saaras]
- API -->|public description| MT[Mayura v1]
- API -->|unmatched request| Prism[Sarvam Prism]
- API -->|editable listing draft| TF[Token Factory]
- API -->|profile and question| LLM[Sarvam 105B]
- API -->|read aloud| TTS[Bulbul]
- API -->|test orders and capture checks| RZ[Razorpay test]
- API -->|optional search| YT[YouTube Data API]
- Browser -->|user opens link| External[Learning and vendor sites]
-```
-
 ## Links and data
 
 Built-in lessons use reviewed candidates in backend/youtube.py. One videos.list batch checks embeddability and default audio tags for all supported languages without a search. When no language matches, the player labels the preset as a visual example. Custom lessons use Google's Python client for search.list and RapidFuzz for title matching. On the local development server only, set PUNAR_LOCAL_YOUTUBE=1 before startup to read YOUTUBE_API_KEY from .env on each search. Refresh the lesson after saving the key. Cachetools shares concurrent requests and caches results for 24 hours in memory. Without results, save or open the labelled search instead. The player uses the validated video IDs. Duolingo is linked for recognised language hobbies. Community links search for nearby workshops. Meesho opens the seller site. WhatsApp opens a user-reviewed share draft. External pages can vary by location.  No prices, seller accounts, orders or group memberships are fetched. See [NPCI UPI guidance](https://www.npci.org.in/what-we-do/upi/faqs).
@@ -206,6 +215,8 @@ A one-year HttpOnly cookie identifies this browser. Anyone sharing that browser 
 
 ```sh
 python -m pip install pytest playwright
+npm run lint --prefix frontend
+bash cloudflare/build.sh  # UI build, Worker integration tests and interview scenarios
 python -m pytest -q
 # With the keyless server running and Google Chrome installed
 python backend/tests/browser.py
@@ -223,7 +234,7 @@ python backend/tests/video_browser.py
 LIVE=1 python -m pytest -q backend/tests/test_api.py -k test_live
 ```
 
-The first browser test writes screenshots. The second uses a synthetic microphone and intercepted provider responses. The third tests guided navigation and a local private buyer exchange. The fourth tests voice cart updates, practice checkout, cancellation and mocked Razorpay success. The conversation test checks turn-taking, short replies, replay and stopping. Run browser tests against a disposable database without keys. The live test synthesizes Hindi, transcribes the WAV and requests recommendations and a plan. Run this before a live demo. It incurs usage. These tests cannot assess accent recognition or teaching quality.
+The first browser test writes screenshots. The second uses a synthetic microphone and intercepted provider responses. The third tests guided navigation and a local private buyer exchange. The fourth tests voice cart updates, practice checkout, cancellation and mocked Razorpay success. The conversation test checks turn-taking, short replies, replay and stopping. Run each browser suite against a fresh server and disposable database without keys, as in [CI](.github/workflows/check.yml). The live test synthesizes Hindi, transcribes the WAV and requests recommendations and a plan. Run this before a live demo. It incurs usage. These tests cannot assess accent recognition or teaching quality.
 
 ## Single-container deployment
 
@@ -256,4 +267,4 @@ Run `python backend/tests/pages_browser.py` in a second terminal. The packaging 
 
 ### Original standalone Worker with R2 (separate from Cloudflare Pages)
 
-After building the full frontend and installing the Python dependencies above, run `python -m hosted.build` from the repository root and then `node hosted/test.mjs` with Node 24. The test uses SQLite and simulated Sarvam responses. The generated `hosted/index.mjs` is the Worker entry point. Bind D1 as `DB`, apply the migration in `hosted/drizzle` once and bind R2 as `BUCKET`. Configure the two provider keys as server secrets. Never reset the usage ledger when updating code. The estimate is per database and does not track other applications on the same account.
+After building the full frontend and installing the Python dependencies above, run `python -m hosted.build` from the repository root and then `node hosted/test.mjs` with Node 24. The test uses SQLite and simulated Sarvam responses. The source `hosted/api.mjs` is the Worker entry point. Bind D1 as `DB`, apply the migration in `hosted/drizzle` once and bind R2 as `BUCKET`. Configure the two provider keys as server secrets. Never reset the usage ledger when updating code. The estimate is per database and does not track other applications on the same account.

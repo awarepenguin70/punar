@@ -1,3 +1,4 @@
+import { request } from "./api/client";
 import { useState, useEffect } from "react";
 import type { ReactNode } from "react";
 import type { Lang } from "./i18n";
@@ -14,12 +15,7 @@ type Product = {
 };
 const root = "/api/market";
 async function api(path = "", data?: unknown, method = data ? "POST" : "GET") {
-  const r = await fetch(root + path, {
-    method,
-    headers: { "X-Punar": "1", "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  if (!r.ok) throw Error();
+  const r = await request(root + path, data, method, undefined, 15000);
   return r.json();
 }
 async function resize(file: File) {

@@ -1,4 +1,4 @@
-import app from "../hosted/index.mjs";
+import app from "../hosted/api.mjs";
 // D1 binary storage keeps this deployment independent of R2 enrollment.
 function photos(db) {
   return {

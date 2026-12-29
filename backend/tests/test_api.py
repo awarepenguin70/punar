@@ -2,8 +2,11 @@ import base64, io, wave, os, asyncio
 import httpx, pytest
 from fastapi.testclient import TestClient
 from backend.main import app, counts
-from backend import providers as p
-from backend.models import Plan, Speech, Ask
+from backend.sarvam_proxy import client as p
+from backend.services.assistant import assistant
+from backend.sarvam_proxy.tts import speak
+from backend.sarvam_proxy.stt import transcribe
+from backend.models import Plan, Synthesis, Ask
 
 h = {"X-Punar": "1"}
 
@@ -12,7 +15,7 @@ h = {"X-Punar": "1"}
 def client(tmp_path, monkeypatch):
     counts.clear()
     monkeypatch.setenv("DB_PATH", str(tmp_path / "db"))
-    monkeypatch.setenv("SARVAM_API_KEY", "test")
+    monkeypatch.setenv(p.KEY_NAME, "test")
     return TestClient(app, headers=h)
 
 
@@ -41,7 +44,7 @@ def clip():
 
 def test_pipeline(client, monkeypatch):
     async def post(self, url, **kw):
-        assert self.headers["api-subscription-key"] == "test"
+        assert kw["headers"]["api-subscription-key"] == "test"
         if url.endswith("speech-to-text"):
             assert kw["data"]["model"] == "saaras:v4"
             data = {"transcript": "flowers"}
@@ -59,7 +62,9 @@ def test_pipeline(client, monkeypatch):
         == "flowers"
     )
     assert (
-        client.post("/api/voice/synthesize", json=dict(text="hello", lang="kn")).content
+        client.post(
+            "/api/voice/synthesize", json=dict(text="hello", lang="kn", speaker="")
+        ).content
         == clip()
     )
     args = dict(task="help", lang="en", context="sewing", question="how?")
@@ -84,20 +89,20 @@ def test_quota(client, monkeypatch):
 
 
 @pytest.mark.skipif(
-    os.getenv("LIVE") != "1", reason="opt in with LIVE=1 and SARVAM_API_KEY"
+    os.getenv("LIVE") != "1", reason="opt in with LIVE=1 and a configured server key"
 )
 def test_live():
     async def smoke():
-        audio = await p.speak(
-            Speech(lang="hi", text="मुझे कढ़ाई सीखनी है। मेरे पास रोज़ बीस मिनट हैं।")
+        audio = await speak(
+            Synthesis(lang="hi", text="मुझे कढ़ाई सीखनी है। मेरे पास रोज़ बीस मिनट हैं।")
         )
-        result = await p.transcribe("hi", audio)
+        result = await transcribe("hi", audio)
         assert result.text
-        choices = await p.assistant(
+        choices = await assistant(
             Ask(lang="hi", task="discover", context="beginner", question=result.text)
         )
         assert len(choices.options) == 3
-        assert await p.assistant(
+        assert await assistant(
             Ask(
                 lang="hi",
                 task="plan",
@@ -236,3 +241,40 @@ def test_token_factory_draft(client, monkeypatch):
         },
     )
     assert result.json() == {"reply": "ফুলের রুমাল"}
+
+
+def test_onboarding_and_errors(client, monkeypatch):
+    async def respond(route, **kwargs):
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "content": '{"intent":"learn","passion":"rangoli","kind":"","experience":"beginner","constraints":"","reply":""}'
+                    }
+                }
+            ]
+        }
+
+    monkeypatch.setattr(p, "call", respond)
+    response = client.post(
+        "/api/assistant/message",
+        json={
+            "task": "welcome",
+            "lang": "en",
+            "context": "home",
+            "question": "I want to learn rangoli",
+        },
+    )
+    assert response.json()["experience"] == ""
+    assert response.json()["passion"] == "rangoli"
+    invalid = client.post(
+        "/api/assistant/message",
+        content="{",
+        headers={"Content-Type": "application/json"},
+    )
+    assert (
+        invalid.status_code == 400 and invalid.json()["error"]["code"] == "BAD_REQUEST"
+    )
+    assert (
+        client.post("/api/voice/transcribe?lang=en", content=b"bad").status_code == 400
+    )

@@ -1,3 +1,4 @@
+import { request } from "./api/client";
 import { converse } from "./realtime";
 import { recorded } from "./practice";
 import { useRef, useEffect, useState } from "react";
@@ -15,11 +16,7 @@ export type Options = {
   listenTime: () => number;
   lang: Lang;
   greeting: string;
-  respond: (
-    words: string,
-    signal: AbortSignal,
-    begin?: (sentence: string) => void,
-  ) => Promise<string>;
+  respond: (words: string, signal: AbortSignal) => Promise<string>;
   display: (text: string) => void;
   stopped: (reason: string) => void;
 };
@@ -27,17 +24,7 @@ const exit =
   /^(?:please )?(?:stop(?: listening| talking| now| the conversation)?|turn off (?:the )?(?:mic|microphone)|mute(?: the)? mic|माइक बंद करो|ಮೈಕ್ ಆಫ್|மைக் நிறுத்து|goodbye|bye|end (?:the )?(?:conversation|session|chat)|that's all|बस|रुको|रुक जाओ|बातचीत बंद करो|बात करना बंद करो|अलविदा|ಸಾಕು|ನಿಲ್ಲಿಸಿ|ಮಾತು ನಿಲ್ಲಿಸಿ|போதும்|நிறுத்து|நிறுத்துங்கள்|வணக்கம் முடிக்கவும்)[.।!?\s]*$/i;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function api(path: string, body: Blob | object, signal: AbortSignal) {
-  const res = await fetch("/api/voice/" + path, {
-    method: "POST",
-    headers: {
-      "X-Punar": "1",
-      "Content-Type": body instanceof Blob ? "audio/wav" : "application/json",
-    },
-    body: body instanceof Blob ? body : JSON.stringify(body),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
-  });
-  if (!res.ok) throw Error("voice");
-  return res;
+  return request("/api/voice/" + path, body, "POST", signal);
 }
 
 // Clean up on normal completion and abort, including while permission is pending.
@@ -194,7 +181,11 @@ export function useConversation(options: Options) {
           const synthesis = new AbortController();
           const decoded = api(
             "synthesize",
-            { lang, text: reply.slice(0, 2300) },
+            {
+              lang,
+              text: reply.slice(0, 2300),
+              speaker: latest.current.speaker,
+            },
             AbortSignal.any([signal, synthesis.signal]),
           )
             .then((r) => r.arrayBuffer())

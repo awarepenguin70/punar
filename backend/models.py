@@ -78,7 +78,9 @@ class Cue(Advice):
 
 class Ask(Model):
     lang: Lang
-    task: Literal["discover", "plan", "help", "description", "navigate", "coach"]
+    task: Literal[
+        "welcome", "discover", "plan", "help", "description", "navigate", "coach"
+    ]
     context: Text
     question: Text
 
@@ -86,6 +88,19 @@ class Ask(Model):
 class Speech(Model):
     lang: Lang
     text: Annotated[str, StringConstraints(min_length=1, max_length=2400)]
+
+
+class Synthesis(Speech):
+    speaker: str = Field(default="", max_length=100)
+
+
+class Welcome(Model):
+    intent: Literal["learn", "switch", "question", "suggest"]
+    passion: str
+    kind: str
+    experience: str
+    constraints: str
+    reply: str = Field(max_length=500)
 
 
 class Resource(Model):

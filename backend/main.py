@@ -1,15 +1,28 @@
-import os, time, secrets, sqlite3, hashlib, wave, io, re
+import hashlib
+import os
+import re
+import secrets
+import time
+import wave
 from collections import Counter
-from .youtube import suggestions
-from contextlib import closing
-from fastapi import FastAPI, Request, Response, HTTPException, Query
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import JSONResponse
-from . import providers as p
-from .models import State, Lang, Speech, Ask, Resource
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-from . import market, checkout
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import checkout, market
+from .models import Ask, Lang, State, Synthesis
+from .sarvam_proxy import client as provider
+from .services import voice
+from .services.assistant import assistant
+from .services.state import session_state
+from .youtube import suggestions
+
+app = FastAPI(
+    lifespan=provider.lifespan, docs_url=None, redoc_url=None, openapi_url=None
+)
+
 
 app.include_router(checkout.router)
 
@@ -17,15 +30,53 @@ app.include_router(market.router)
 counts = Counter()
 
 
+def problem(status: int):
+    codes = {
+        400: "BAD_REQUEST",
+        401: "SESSION_REQUIRED",
+        403: "FORBIDDEN",
+        404: "NOT_FOUND",
+        409: "CONFLICT",
+        413: "TOO_LARGE",
+        422: "INVALID_INPUT",
+        429: "LIMIT_REACHED",
+        502: "INVALID_UPSTREAM",
+        503: "UNAVAILABLE",
+        504: "TIMEOUT",
+    }
+    return JSONResponse(
+        {
+            "error": {
+                "code": codes.get(status, "INTERNAL_ERROR"),
+                "retryable": status in (502, 503, 504),
+            }
+        },
+        status,
+        headers={"Cache-Control": "no-store", "X-Request-ID": provider.rid.get()},
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_failure(request, exc):
+    return problem(exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    return problem(
+        400 if any(e["type"] == "json_invalid" for e in exc.errors()) else 422
+    )
+
+
 @app.middleware("http")
 async def guard(req: Request, next):
-    p.rid.set(secrets.token_hex(8))
+    provider.rid.set(secrets.token_hex(8))
     if req.method != "GET":
         if req.headers.get("x-punar") != "1":
-            return Response(status_code=403)
+            return problem(403)
         n = req.headers.get("content-length", "0" if req.method == "DELETE" else "")
         if not n.isdigit() or int(n) > 1100000:
-            return Response(status_code=413)
+            return problem(413)
     if req.url.path.startswith("/api/"):
         bucket = int(time.time() / 60)
         if counts.get("minute") != bucket:
@@ -40,7 +91,7 @@ async def guard(req: Request, next):
         ]:
             counts[key] += 1
             if counts[key] > limit:
-                return Response(status_code=429)
+                return problem(429)
     try:
         r = await next(req)
     except (
@@ -52,11 +103,11 @@ async def guard(req: Request, next):
         wave.Error,
         EOFError,
     ):
-        p.event(error="invalid payload")
-        r = JSONResponse({"detail": "Invalid response"}, 502)
+        provider.event(error="invalid payload")
+        r = problem(502)
     r.headers.update(
         {
-            "X-Request-ID": p.rid.get(),
+            "X-Request-ID": provider.rid.get(),
             "Cache-Control": "no-store",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -68,7 +119,7 @@ async def guard(req: Request, next):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "voice": bool(os.getenv("SARVAM_API_KEY"))}
+    return {"ok": True, "voice": provider.configured(), "interview": True}
 
 
 @app.api_route("/api/state", methods=["GET", "PUT", "DELETE"])
@@ -77,14 +128,10 @@ def state(request: Request, response: Response, body: State | None = None):
     if not re.fullmatch("[a-f0-9]{64}", token):
         token = secrets.token_hex(32)
     key = hashlib.sha256(token.encode()).hexdigest()
-    with closing(sqlite3.connect(os.getenv("DB_PATH", "punar.sqlite"))) as db, db:
-        db.execute("create table if not exists sessions(id text primary key,data text)")
-        if request.method == "DELETE":
-            db.execute("delete from sessions where id=?", (key,))
-            market.erase(db, key)
-            checkout.erase(db, key)
-            response.delete_cookie("punar")
-            return State()
+    result = session_state(key, request.method, body)
+    if request.method == "DELETE":
+        response.delete_cookie("punar")
+    else:
         response.set_cookie(
             "punar",
             token,
@@ -93,39 +140,22 @@ def state(request: Request, response: Response, body: State | None = None):
             samesite="strict",
             secure=os.getenv("COOKIE_SECURE") == "1",
         )
-        if request.method == "PUT":
-            if not body or not body.cart.keys() <= checkout.PRICES.keys():
-                raise HTTPException(422)
-            db.execute(
-                "insert or replace into sessions values(?,?)",
-                (key, body.model_dump_json()),
-            )
-            return body
-        row = db.execute("select data from sessions where id=?", (key,)).fetchone()
-        return State.model_validate_json(row[0]) if row else State()
+    return result
 
 
 @app.post("/api/voice/transcribe")
 async def stt(request: Request, lang: Lang):
-    audio = await request.body()
-    with wave.open(io.BytesIO(audio)) as w:
-        if (w.getnchannels(), w.getframerate(), w.getsampwidth()) != (
-            1,
-            16000,
-            2,
-        ) or not 1 <= w.getnframes() <= 480000:
-            raise HTTPException(400)
-    return await p.transcribe(lang, audio)
+    return await voice.transcribe(lang, await request.body())
 
 
 @app.post("/api/voice/synthesize")
-async def tts(s: Speech):
-    return Response(await p.speak(s), media_type="audio/wav")
+async def tts(s: Synthesis):
+    return Response(await voice.synthesize(s), media_type="audio/wav")
 
 
 @app.post("/api/assistant/message")
 async def message(a: Ask):
-    return await p.assistant(a)
+    return await assistant(a)
 
 
 @app.get("/api/resources")

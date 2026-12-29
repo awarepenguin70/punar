@@ -2,7 +2,7 @@ import hmac
 import pytest
 from fastapi.testclient import TestClient
 from backend.main import app, counts
-from backend import checkout
+from backend.services import checkout
 
 headers = {"X-Punar": "1"}
 basket = {"cloth": 1, "needle": 2}

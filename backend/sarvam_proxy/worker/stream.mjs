@@ -1,31 +1,10 @@
-// The browser may only send PCM or one bounded text input. Provider configuration stays here.
-function persona(lang, id) {
-  locale(lang);
-  if (!id) return voices[lang];
-  check(personas.includes(id));
-  const tag = id.split("_")[1];
-  check(tag === lang || (tag === "enhi" && ["en", "hi"].includes(lang)));
-  return id;
-}
-async function streamVoice(req, env, url, owner) {
-  const lang = url.searchParams.get("lang"),
-    kind = url.searchParams.get("kind");
-  const speaker = persona(lang, url.searchParams.get("speaker"));
-  check(
-    req.headers.get("Upgrade")?.toLowerCase() === "websocket" &&
-      req.headers.get("Origin") === url.origin,
-    403,
-  );
-  check(kind === "stt" || kind === "tts");
-  check(env.SARVAM_API_KEY && (await credit(env.DB)), 429);
-  const stt = kind === "stt";
-  await reserve(
-    env.DB,
-    "socket:" + owner.slice(0, 16) + ":" + Math.floor(Date.now() / 60000),
-    1,
-    stt ? 12 : 36,
-  );
-  if (stt) await reserve(env.DB, "lifetime", 62, MAX);
+import { check, str } from "../../../hosted/common.mjs";
+import { charge, locale, catalog, upgrade } from "./client.mjs";
+/** WS /speech-to-text-realtime/ws https://docs.sarvam.ai/api-reference/speech-to-text/transcribe/realtime/ws
+ * WS /text-to-speech/ws https://docs.sarvam.ai/api-reference/text-to-speech/stream */
+export async function relay(env, lang, speaker, stt) {
+  const kind = stt ? "stt" : "tts";
+  if (stt) await charge(env, 62);
   const pair = new WebSocketPair(),
     client = pair[0],
     down = pair[1];
@@ -56,9 +35,10 @@ async function streamVoice(req, env, url, owner) {
   down.addEventListener("error", () => end(4001));
   async function connect(text) {
     const endpoint = stt
-      ? "speech-to-text-realtime/ws?" +
+      ? catalog.stt.stream +
+        "?" +
         new URLSearchParams({
-          model: "saaras:v4",
+          model: catalog.stt.model,
           language_code: lang + "-IN",
           encoding: "linear16",
           sample_rate: "16000",
@@ -68,14 +48,11 @@ async function streamVoice(req, env, url, owner) {
           prefix_padding_ms: "300",
           threshold: "0.4",
         })
-      : "text-to-speech/ws?model=bulbul:v4-flash&send_completion_event=true";
-    const response = await fetch("https://api.sarvam.ai/" + endpoint, {
-      headers: {
-        Upgrade: "websocket",
-        "api-subscription-key": env.SARVAM_API_KEY,
-      },
-      redirect: "manual",
-    });
+      : catalog.tts.stream +
+        "?model=" +
+        catalog.tts.model +
+        "&send_completion_event=true";
+    const response = await upgrade(env, endpoint);
     up = response.webSocket;
     if (!up) {
       log("provider_error", { status: response.status });
@@ -151,12 +128,7 @@ async function streamVoice(req, env, url, owner) {
         check(!once);
         once = true;
         const text = str(data, 2400);
-        await reserve(
-          env.DB,
-          "lifetime",
-          Math.ceil(text.length * 0.25) + 2,
-          MAX,
-        );
+        await charge(env, Math.ceil(text.length * 0.25) + 2);
         if (!closed) await connect(text);
         return;
       }
@@ -169,7 +141,7 @@ async function streamVoice(req, env, url, owner) {
       check(++count <= 3000 && count * 100 <= Date.now() - started + 1200);
       check(count <= authorized, 429);
       if (count === authorized - 15 && authorized < 3000) {
-        reserve(env.DB, "lifetime", 62, MAX)
+        charge(env, 62)
           .then(() => (authorized += 600))
           .catch(() => end(4029));
       }

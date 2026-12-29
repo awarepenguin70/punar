@@ -2,7 +2,7 @@ import { catalog } from "./catalog";
 import { tasks } from "./guidance";
 import { labels, type Lang } from "./i18n";
 import type { Cart, Receipt } from "./Products";
-import type { State } from "./main";
+import type { State } from "./App";
 
 export const practice = import.meta.env.MODE === "pages";
 const storageKey = "punar.practice.v1";
@@ -21,7 +21,7 @@ const start: State = {
   description: "",
   cart: {},
 };
-const prices: Cart = {
+export const prices: Cart = {
   cloth: 9900,
   needle: 4900,
   thread: 12900,

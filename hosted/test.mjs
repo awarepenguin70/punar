@@ -1,14 +1,15 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import worker from "./index.mjs";
+import { KEY_NAME } from "../backend/sarvam_proxy/worker/client.mjs";
+import worker from "./api.mjs";
 Date.now = () => Date.UTC(2026, 11, 28);
 const db = new DatabaseSync(":memory:");
 db.exec(
   fs.readFileSync(new URL("./drizzle/0000_punar.sql", import.meta.url), "utf8"),
 );
 const env = {
-  SARVAM_API_KEY: "test",
+  [KEY_NAME]: "test",
   DB: {
     prepare: (s) => ({
       bind: (...a) => ({
@@ -24,7 +25,7 @@ let cookie = "",
   calls = 0;
 globalThis.fetch = async () => {
   calls++;
-  return Response.json({ audios: ["AAAA"] });
+  return Response.json({ audios: [btoa("RIFF0000WAVE")] });
 };
 async function test(path, method = "GET", data, status = 200) {
   const r = await worker.fetch(
@@ -40,12 +41,26 @@ async function test(path, method = "GET", data, status = 200) {
   return r;
 }
 const state = await (await test("state")).json();
+await test("state", "PUT", { cart: {} });
+assert.deepEqual(await (await test("state")).json(), state);
+await test(
+  "state",
+  "PUT",
+  { cart: {}, saved: [{ video: "!", query: "a", title: "a" }] },
+  422,
+);
 state.cart = { needle: 1 };
 await test("state", "PUT", state);
 assert.deepEqual(await (await test("state")).json(), state);
 cookie = "";
 assert.deepEqual((await (await test("state")).json()).cart, {});
-db.exec("INSERT INTO limits VALUES('lifetime',15997)");
+await test("state", "PUT", state);
+const order = { cart: state.cart, amount: 4900, simulate: true };
+await test("shop/order", "POST", { ...order, amount: 1 }, 409);
+await test("shop/order", "POST", order);
+await test("shop/order", "POST", order, 409);
+assert.equal((await (await test("shop")).json()).history.length, 1);
+db.exec("INSERT OR REPLACE INTO limits VALUES('lifetime',15997)");
 await test("voice/synthesize", "POST", { text: "Hi", lang: "en" });
 cookie = "";
 await test("state");
@@ -84,4 +99,90 @@ for (const lang of [
 }
 console.log(
   "Voice catalog, incompatible speakers and invalid upgrades checked",
+);
+db.exec("DELETE FROM limits");
+const question = {
+  lang: "en",
+  question: "floral rangoli",
+  context: "home",
+  task: "welcome",
+};
+const ask = (task, extra = {}, status = 200) =>
+  test("assistant/message", "POST", { ...question, task, ...extra }, status);
+let count = 0;
+globalThis.fetch = async () => {
+  count++;
+  return new Response(null, { status: 401 });
+};
+await ask("plan", {}, 503);
+assert.equal(count, 1);
+const choice = (content) =>
+  Response.json({
+    choices: [{ message: { content: JSON.stringify(content) } }],
+  });
+globalThis.fetch = async () =>
+  choice({
+    intent: "learn",
+    passion: "rangoli",
+    kind: "floral",
+    experience: "invented",
+    constraints: "",
+    reply: "",
+  });
+assert.equal((await (await ask("welcome")).json()).experience, "");
+const step = {
+  title: "Petal",
+  instruction: "Draw a petal",
+  minutes: 4,
+  materials: ["chalk"],
+  query: "rangoli",
+};
+globalThis.fetch = async () =>
+  choice({
+    project: "Floral rangoli",
+    business: "Offer a design",
+    packaging: "Envelope",
+    steps: [step, step, step],
+    supplies: [],
+  });
+const plan = await (await ask("plan")).json();
+assert.deepEqual(plan.steps[0].supply_ids, [0]);
+assert.equal(plan.supplies[0].name, "chalk");
+const cue = { reply: "Draw a petal.", target: "lesson" };
+globalThis.fetch = async (url) =>
+  url.endsWith("systemone")
+    ? Response.json({
+        answers: { intent: { choice: "explain", confidence: 0.93 } },
+      })
+    : choice(cue);
+assert.deepEqual(await (await ask("navigate")).json(), cue);
+globalThis.fetch = async () =>
+  new Response(
+    "data: " +
+      JSON.stringify({
+        choices: [{ delta: { content: JSON.stringify(cue) } }],
+      }) +
+      "\n\ndata: [DONE]\n\n",
+  );
+assert.deepEqual(await (await ask("coach", { stream: true })).json(), cue);
+globalThis.fetch = async () => new Response("data: [DONE]\n");
+await assert.rejects((await ask("coach", { stream: true })).json());
+const listing = await (
+  await test("market", "POST", { title: "Art", price: 100, details: "Flower" })
+).json();
+globalThis.fetch = async () => Response.json({ translated_text: "फूल" });
+assert.deepEqual(
+  await (
+    await test("market/" + listing.id + "/translate?lang=hi", "POST", {})
+  ).json(),
+  { text: "फूल" },
+);
+Date.now = () => Date.UTC(2027, 0, 1);
+const health = await (
+  await worker.fetch(new Request("https://punar.example/health"), env)
+).json();
+assert.equal(health.reason, "expired");
+assert.equal(health.voice, false);
+console.log(
+  "Orders, provider failures, onboarding, plans, coaching, translation and expiry passed",
 );

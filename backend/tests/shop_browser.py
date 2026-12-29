@@ -1,6 +1,6 @@
 """Two isolated sessions, simulated browser recognition and a real SQLite listing."""
 
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import sync_playwright
 from PIL import Image
 import io, os
 

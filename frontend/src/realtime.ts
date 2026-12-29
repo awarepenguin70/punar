@@ -160,28 +160,8 @@ export async function converse(
       phase("thinking");
       caption("");
       try {
-        let prefix = "";
-        const answer = await current().respond(words, active, (sentence) => {
-          if (active.aborted || ended || prefix) return;
-          prefix = sentence;
-          speak(sentence);
-        });
-        if (active.aborted || ended) return;
-        if (!prefix) {
-          speak(answer);
-          return;
-        }
-        current().display(answer);
-        const rest = answer.startsWith(prefix)
-          ? answer.slice(prefix.length).trim()
-          : "";
-        if (!rest) return;
-        while (tts && !active.aborted && !ended)
-          await new Promise((resolve) => setTimeout(resolve, 40));
-        if (!active.aborted && !ended) {
-          speak(rest);
-          current().display(answer);
-        }
+        const answer = await current().respond(words, active);
+        if (!active.aborted && !ended) speak(answer);
       } catch {
         if (!active.aborted) finish("voiceFailed");
       }
@@ -255,7 +235,7 @@ export async function converse(
         ready = false;
         clearTimeout(watch);
         metric("stt_close", e.code);
-        if (e.code === 4029 || ++retries > 3) {
+        if ([4029,4005,4006,4007,1008].includes(e.code) || ++retries > 3) {
           finish("voiceFailed");
           return;
         }

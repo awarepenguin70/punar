@@ -1,0 +1,42 @@
+{
+  "base": "https://api.sarvam.ai/",
+  "voices": {
+    "en": "simran_en_customer",
+    "hi": "ishita_hi_ads",
+    "kn": "chaitra_kn_narration",
+    "ta": "meenakshi_ta_narration",
+    "gu": "pooja_gu_conversational",
+    "pa": "harpreet_pa_narration",
+    "bn": "roopa_bn_conversational",
+    "mr": "neha_mr_narration",
+    "te": "kavitha_te_narration",
+    "ml": "anagha_ml_companion",
+    "or": "jyotirmayee_or_edtech"
+  },
+  "stt": {
+    "path": "speech-to-text",
+    "model": "saaras:v4",
+    "stream": "speech-to-text-realtime/ws"
+  },
+  "tts": {
+    "path": "text-to-speech",
+    "model": "bulbul:v4-flash",
+    "stream": "text-to-speech/ws"
+  },
+  "translate": {
+    "path": "translate",
+    "model": "mayura:v1"
+  },
+  "decisions": {
+    "path": "v2/systemone",
+    "model": "sarvam-prism"
+  },
+  "chat": {
+    "path": "v2/chat/completions",
+    "model": "sarvam-105b"
+  },
+  "draft": {
+    "path": "v2/chat/completions",
+    "model": "deepseekv4.1-flash-1214"
+  }
+}

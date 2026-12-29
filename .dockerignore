@@ -4,6 +4,12 @@
 !frontend/src/**
 !frontend/*.json
 !frontend/index.html
+!frontend/public/
+!frontend/public/**
 !backend/
 !backend/*.py
+!backend/services/
+!backend/services/**
+!backend/sarvam_proxy/
+!backend/sarvam_proxy/**
 !backend/requirements.txt

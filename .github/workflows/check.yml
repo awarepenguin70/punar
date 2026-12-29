@@ -15,19 +15,17 @@ jobs:
           node-version: '22'
       - run: pip install -r backend/requirements.txt pytest playwright
       - run: python -m pytest -q
-      - run: cd frontend && npm ci && npx tsc && npx vite build
+      - run: cd frontend && npm ci && npm run lint
+      - run: bash cloudflare/build.sh
       - run: playwright install --with-deps chromium
       - run: |
-          uvicorn backend.main:app --port 8173 --no-access-log &
-          curl --retry 8 --retry-connrefused http://127.0.0.1:8173/health
           export CHROME_CHANNEL=''
-          python backend/tests/browser.py
-          python backend/tests/voice_browser.py
-          python backend/tests/shop_browser.py
-          python backend/tests/cart_browser.py
-          python backend/tests/conversation_browser.py
-          python backend/tests/interruption_browser.py
-          python backend/tests/layout_browser.py
-          python backend/tests/guided_browser.py
-          python backend/tests/video_browser.py
+          for suite in browser voice_browser shop_browser cart_browser conversation_browser interruption_browser layout_browser guided_browser video_browser catalog_browser languages_browser; do
+            DB_PATH="$(mktemp)" uvicorn backend.main:app --port 8173 --no-access-log &
+            pid=$!
+            curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8173/health
+            python "backend/tests/$suite.py"
+            kill "$pid"
+            wait "$pid" || true
+          done
       - run: docker build -t punar .

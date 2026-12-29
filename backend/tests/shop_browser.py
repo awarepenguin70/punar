@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     kit.locator("select").first.select_option("own")
     assert kit.locator(".sku").count() == 4
     kit.get_by_text("Add missing essentials", exact=False).click()
-    assert kit.get_by_text("In cart", exact=False).count() == 2
+    assert kit.get_by_role("button", name="In cart", exact=False).count() == 2
     kit.scroll_into_view_if_needed()
     p.wait_for_timeout(200)
     p.screenshot(path="screenshots/kit.png")

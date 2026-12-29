@@ -236,7 +236,7 @@ export function delegatesChoice(words: string) {
     .replace(/^punar +| +punar$/g, "")
     .replace(/^(?:please |can you |could you |will you )/, "");
   if (
-    /^(?:i (?:don't|dont|do not) know(?: what (?:to (?:learn|choose|try)|kind|i want))?|(?:i'm |i am )?(?:not sure|unsure)|no idea|(?:you )?(?:choose|pick|decide|suggest)(?: something| one| it)?(?: for me)?(?: please)?|surprise me|whatever you like|मुझे नहीं पता|पता नहीं|आप चुनें|आप ही बताइए|आप बताइए|आप चुन लो|ನನಗೆ ಗೊತ್ತಿಲ್ಲ|ಗೊತ್ತಿಲ್ಲ|ನೀವೇ ಆಯ್ಕೆ ಮಾಡಿ|தெரியாது|எனக்கு தெரியாது|நீங்களே தேர்வு செய்யுங்கள்|আমি জানি না|আপনি বেছে নিন|મને ખબર નથી|તમે પસંદ કરો|എനിക്കറിയില്ല|നിങ്ങൾ തിരഞ്ഞെടുക്കൂ|मला माहित नाही|मला माहीत नाही|तुम्ही निवडा|ମୁଁ ଜାଣିନି|ଆପଣ ବାଛନ୍ତୁ|ਮੈਨੂੰ ਨਹੀਂ ਪਤਾ|ਤੁਸੀਂ ਚੁਣੋ|నాకు తెలియదు|మీరు ఎంచుకోండి)$/.test(
+    /^(?:i (?:don't|dont|do not) know(?: what (?:to (?:learn|choose|try)|kind|i want(?: to (?:learn|try))?))?|(?:i'm |i am )?(?:not sure|unsure)|no idea|(?:you )?(?:choose|pick|decide|suggest)(?: something| one| it)?(?: for me)?(?: please)?|surprise me|whatever you like|मुझे नहीं पता|पता नहीं|आप चुनें|आप ही बताइए|आप बताइए|आप चुन लो|ನನಗೆ ಗೊತ್ತಿಲ್ಲ|ಗೊತ್ತಿಲ್ಲ|ನೀವೇ ಆಯ್ಕೆ ಮಾಡಿ|தெரியாது|எனக்கு தெரியாது|நீங்களே தேர்வு செய்யுங்கள்|আমি জানি না|আপনি বেছে নিন|મને ખબર નથી|તમે પસંદ કરો|എനിക്കറിയില്ല|നിങ്ങൾ തിരഞ്ഞെടുക്കൂ|मला माहित नाही|मला माहीत नाही|तुम्ही निवडा|ମୁଁ ଜାଣିନି|ଆପଣ ବାଛନ୍ତୁ|ਮੈਨੂੰ ਨਹੀਂ ਪਤਾ|ਤੁਸੀਂ ਚੁਣੋ|నాకు తెలియదు|మీరు ఎంచుకోండి)$/.test(
       choice,
     )
   )

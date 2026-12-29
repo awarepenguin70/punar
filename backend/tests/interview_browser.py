@@ -36,10 +36,14 @@ with sync_playwright() as pw:
     };
     """)
     calls = []
+    fail_plan = False
 
     def assistant(route):
         data = route.request.post_data_json
         calls.append(data)
+        if fail_plan and data["task"] == "plan":
+            route.fulfill(status=502, json={"error": "unavailable"})
+            return
         if data["task"] == "plan":
             route.fulfill(
                 json={
@@ -100,6 +104,7 @@ with sync_playwright() as pw:
     page.locator(".guidedLesson").wait_for()
     assert [x["task"] for x in calls] == ["welcome", "plan"]
     assert "running stitch" in calls[-1]["question"]
+    fail_plan = True
     for passion, goal in [
         ("rangoli", "floor"),
         ("gardening", "mint"),

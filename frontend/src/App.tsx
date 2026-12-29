@@ -1,3 +1,4 @@
+import { starter } from "./starters";
 import { purpose } from "./purpose";
 import { dictate } from "./speechStream";
 import { journey, savedLearner } from "./journey";
@@ -1145,7 +1146,17 @@ export function App({
     const name = profileDraft.passion + " · " + profileDraft.kind;
     explain(learner.preparing(lang));
     try {
-      const result: Plan = await ask("plan", name, profile, signal);
+      const backup = starter(profileDraft, lang, cards);
+      const deadline = backup
+        ? AbortSignal.any([signal, AbortSignal.timeout(12000)])
+        : signal;
+      const result: Plan = await ask("plan", name, profile, deadline).catch(
+        (error) => {
+          signal.throwIfAborted();
+          if (!backup) throw error;
+          return backup;
+        },
+      );
       signal.throwIfAborted();
       if (
         result.project.trim().toLowerCase() ===
@@ -1180,7 +1191,12 @@ export function App({
       return (lastReply.current = first + " " + t.coachDone);
     } catch {
       signal.throwIfAborted();
-      return promptLearner(profileDraft, t.tryAgain + " " + guideVoice.start);
+      return promptLearner(
+        profileDraft,
+        lang === "en"
+          ? "I couldn’t load the lesson. Say ‘start’ to retry, or tell me a different goal."
+          : t.tryAgain + " " + guideVoice.start,
+      );
     }
   }
   function answerByText(text: string) {

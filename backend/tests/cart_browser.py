@@ -17,6 +17,7 @@ with sync_playwright() as pw:
         p.get_by_role("button", name=name, exact=True).first.click()
 
     def voice(text):
+        p.locator("[data-session]").first.wait_for()
         if p.locator("[data-session][aria-pressed=false]").count():
             p.locator("[data-session][aria-pressed=false]").click()
         p.wait_for_function("()=>typeof window.receive==='function'")

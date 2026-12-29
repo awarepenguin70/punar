@@ -1,3 +1,4 @@
+import { journey, savedLearner } from "./journey";
 import { useInterview } from "./useInterview";
 import * as learner from "./learner";
 import { welcome, accepts } from "./welcome";
@@ -138,6 +139,7 @@ export function App({
 
   const { plan, hobby, lang, page, done, items, saved } = s,
     t = labels(lang),
+    copy = journey(lang),
     cards = catalog(lang),
     locked = busy || recording || paying;
   const next = plan?.steps.findIndex((_, i) => !done.includes(i)) ?? -1;
@@ -155,7 +157,8 @@ export function App({
     document.documentElement.dataset.size = String(access.size);
     if (player.current) player.current.playbackRate = access.speed;
   }, [access, audio]);
-  const presetIndex = s.profile.startsWith('{"passion":')
+  const profile = savedLearner(s.profile);
+  const presetIndex = profile
     ? -1
     : cards.findIndex((c) => c.plan.project === plan?.project);
   const bookmark = JSON.stringify([
@@ -200,6 +203,29 @@ export function App({
     } catch {}
   }
   const lastDone = plan?.steps[done.at(-1) ?? -1];
+  const ownedNames =
+    plan?.supplies.filter((_, i) => items[i] === "own").map((x) => x.name) ??
+    [];
+  const ownership = ownedNames.length
+    ? t.own + " · " + ownedNames.join(", ")
+    : "";
+  const [returning, setReturning] = useState(!!initial.plan);
+  const returningNow =
+    returning &&
+    plan &&
+    next >= 0 &&
+    (page === 0 || page === 1) &&
+    !mode &&
+    !s.choices;
+  const recap = [
+    t.welcome,
+    lastDone ? t.lastTime + " · " + lastDone.title : plan?.project,
+    ownership,
+    t.next + " · " + step?.title,
+  ]
+    .filter(Boolean)
+    .join(". ")
+    .replace(/([!?.।])\. /g, "$1 ");
   const summary = plan
     ? [
         plan.project,
@@ -281,6 +307,7 @@ export function App({
     return () => URL.revokeObjectURL(audio);
   }, [audio]);
   function update(patch: Partial<State>) {
+    if (patch.plan || patch.done) setReturning(false);
     remember(null);
     transcript("");
     const data = { ...s, ...patch };
@@ -1201,16 +1228,21 @@ export function App({
   }
   const greeting = interviewing
     ? pendingQuestion
-    : screenHint() +
-      (page === 6 && plan
-        ? " " + t.askLesson
-        : page === 4
-          ? " " + t.askKit
-          : "");
+    : returningNow
+      ? recap +
+        ". " +
+        (page === 1 ? instruction + " " + t.coachDone : t.resumeChat)
+      : screenHint() +
+        (page === 6 && plan
+          ? " " + t.askLesson
+          : page === 4
+            ? " " + t.askKit
+            : "");
   const [chosen, chooseVoice] = useState<Record<string, string>>({});
   const speaker = chosen[lang] ?? localStorage.getItem("speaker-" + lang) ?? "";
   const [candidate, preview] = useState("");
   useEffect(() => preview(speaker), [lang, speaker]);
+  const [micBlocked, blockMic] = useState(false);
   const chat = useConversation({
     realtime,
     speaker,
@@ -1236,7 +1268,8 @@ export function App({
       pendingCart.current = [];
       proposed.current = "";
       if (reason) {
-        explain(t[reason]);
+        blockMic(reason === "unavailable");
+        explain(reason === "unavailable" ? "" : t[reason]);
         transcript("");
         if (reason === "unavailable" || reason === "voiceFailed")
           editCommand(true);
@@ -1247,6 +1280,7 @@ export function App({
         .trim()
         .toLowerCase()
         .replace(/[।.!?,]+$/g, "");
+      setReturning(false);
       const last = proposed.current;
       pointTo("");
       transcript(words);
@@ -1523,7 +1557,14 @@ export function App({
           ". ",
         ));
       }
-      if (plan && isResume.test(plain)) {
+      if (
+        plan &&
+        (isResume.test(plain) ||
+          (last === "lesson" && accepts.test(plain)) ||
+          /^(pick up where (we|i) left off|resume my lesson|continue (my |the )?lesson|वहीं से शुरू करें|पाठ जारी रखें)$/.test(
+            plain,
+          ))
+      ) {
         go(1);
         return (lastReply.current =
           (next < 0 ? t.done : instruction) +
@@ -1685,6 +1726,7 @@ export function App({
     transcript("");
     editCommand(false);
     fail(false);
+    blockMic(false);
     lastReply.current = greeting;
     proposed.current = interviewing ? "interview" : screenPrompt();
     void chat.start();
@@ -1760,6 +1802,7 @@ export function App({
           <span>{chat.partial}</span>
         </div>
       )}
+      {micBlocked && !chat.active && <p role="alert">{copy.microphone}</p>}
       {entry && (
         <form
           className="navEntry"
@@ -1985,6 +2028,30 @@ export function App({
       ))}
     </div>
   );
+  function profileCard(person: learner.Learner) {
+    return (
+      <dl className="learnerSummary">
+        {person.kind && (
+          <>
+            <dt>{copy.goal}</dt>
+            <dd>{person.kind}</dd>
+          </>
+        )}
+        {person.experience && (
+          <>
+            <dt>{copy.experience}</dt>
+            <dd>{person.experience}</dd>
+          </>
+        )}
+        {person.constraints && (
+          <>
+            <dt>{copy.limits}</dt>
+            <dd>{person.constraints}</dd>
+          </>
+        )}
+      </dl>
+    );
+  }
   const options = s.choices?.options ?? cards.map((c) => c.hobby);
   return (
     <>
@@ -2022,6 +2089,11 @@ export function App({
           </button>
         </div>
       </header>
+      {!practice && !live && (
+        <aside className="fallback" role="status">
+          {copy.offline}
+        </aside>
+      )}
       {!welcomeScreen && navigatorBar}
       {practice && !chat.active && (
         <aside className="practiceBanner">
@@ -2177,10 +2249,15 @@ export function App({
                           ? profileDraft.passion || t.ask
                           : t.ask}
                     </h1>
+                    {!plan && !interviewing && (
+                      <p className="purpose">{copy.intro}</p>
+                    )}
                     {welcomeScreen && navigatorBar}
                     {plan && !interviewing ? (
                       <>
                         {progress}
+                        {profile && profileCard(profile)}
+                        {ownership && <small>{ownership}</small>}
                         {lastDone && (
                           <small>
                             {t.lastTime} · {lastDone.title}
@@ -2212,13 +2289,7 @@ export function App({
                       <>
                         {interviewing && (
                           <div className="suggestion intake">
-                            {profileDraft.kind && <p>{profileDraft.kind}</p>}
-                            {profileDraft.experience && (
-                              <p>{profileDraft.experience}</p>
-                            )}
-                            {profileDraft.constraints && (
-                              <p>{profileDraft.constraints}</p>
-                            )}
+                            {profileCard(profileDraft)}
                             {!chat.active && (
                               <p role="status">{pendingQuestion}</p>
                             )}
@@ -2257,9 +2328,10 @@ export function App({
                             </button>
                           </div>
                         )}
-                        {!interviewing && !chat.active && suggestion < 0 && (
-                          <p>{t.startVoice}</p>
-                        )}
+                        {!live &&
+                          !interviewing &&
+                          !chat.active &&
+                          suggestion < 0 && <p>{t.startVoice}</p>}
                         {suggestion >= 0 && (
                           <div className="suggestion">
                             <h2>{cards[suggestion].hobby.name}</h2>
@@ -2278,7 +2350,11 @@ export function App({
                           <div className="row">
                             <button
                               className="light"
-                              onClick={() => show("intro")}
+                              onClick={() =>
+                                live && personalized
+                                  ? editCommand(true)
+                                  : show("intro")
+                              }
                             >
                               <Keyboard />
                               {t.type}
@@ -2293,6 +2369,14 @@ export function App({
                         {guide}
                       </details>
                     )}
+                    {import.meta.env.VITE_DEMO &&
+                      !interviewing &&
+                      !chat.active &&
+                      !plan && (
+                        <a className="watchDemo" href="/demo.mp4">
+                          {t.watch} · Punar · English · 1:52
+                        </a>
+                      )}
                     {!live && (
                       <small>{EngineClass ? t.browser : t.unavailable}</small>
                     )}
@@ -2370,31 +2454,37 @@ export function App({
                         )}
                         <div className="pad">
                           <h3>{h.name}</h3>
-                          <small>
-                            {h.level} · {h.time}
-                          </small>
-                          <p>{h.why}</p>
-                          <details>
-                            <summary>
-                              {t.material} · {t.learn}
-                            </summary>
-                            {h.start}
-                            <p>{h.idea}</p>
-                            <a
-                              href={
-                                "https://www.youtube.com/results?search_query=" +
-                                enc(h.query)
-                              }
-                            >
-                              {t.search} ↗
-                            </a>
-                            {read(h.name + ". " + h.why + " " + h.start)}
-                          </details>
+                          {live && personalized && !s.choices ? (
+                            <p>{copy.examples[i]}</p>
+                          ) : (
+                            <>
+                              <small>
+                                {h.level} · {h.time}
+                              </small>
+                              <p>{h.why}</p>
+                              <details>
+                                <summary>
+                                  {t.material} · {t.learn}
+                                </summary>
+                                {h.start}
+                                <p>{h.idea}</p>
+                                <a
+                                  href={
+                                    "https://www.youtube.com/results?search_query=" +
+                                    enc(h.query)
+                                  }
+                                >
+                                  {t.search} ↗
+                                </a>
+                                {read(h.name + ". " + h.why + " " + h.start)}
+                              </details>
+                            </>
+                          )}
                           <button
                             className="light"
                             onClick={() => startFromCard(h)}
                           >
-                            {t.start}
+                            {live && personalized ? copy.explore : t.start}
                             <ArrowRight />
                           </button>
                         </div>
@@ -2424,6 +2514,17 @@ export function App({
                         <strong>
                           {page === 5 ? t.create : next < 0 ? t.done : t.next}
                         </strong>
+                      )}
+                      {returningNow && !chat.active && (
+                        <p className="recap">{recap}</p>
+                      )}
+                      {profile && !chat.active && (
+                        <details className="profile">
+                          <summary>
+                            {copy.goal} · {profile.kind}
+                          </summary>
+                          {profileCard(profile)}
+                        </details>
                       )}
                       <h2>{current.title}</h2>
                       {page === 1 && next >= 0 && (

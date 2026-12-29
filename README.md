@@ -8,6 +8,10 @@
 
 A mother who spent years making time for her family may now have twenty minutes to herself. Finding a tutorial, remembering which materials she owns and picking up yesterday’s stitch can take longer than that. Punar puts those steps in one place. A finished gift is a complete outcome. Selling it is optional.
 
+[**Watch the live Rangoli demo (1:52)**](https://punar-sarvamaihackathon.pages.dev/demo.mp4) · [English captions](demo/Punar-Live.en.srt)
+
+Recorded on the public app with synthetic learner speech and live Sarvam responses. Punar asks about the learner’s goal and experience, waits for confirmation, then remembers the completed step after a reload. The captions and chapter titles were added after recording.
+
 **Learn a New Skill** · [Watch the Hindi walkthrough](demo/Punar-Hindi.mp4) · [English captions](demo/Punar-Hindi.en.srt) · [15-second sample](demo/Punar-Checkpoint-2.mp4)
 
 ## Sarvam APIs used
@@ -50,7 +54,7 @@ Follow a learner’s first answer through [the interview](frontend/src/useInterv
 
 Open the live link in Chrome, tap **Talk to punar** and allow microphone access. Say “I want to learn rangoli.” Tell Punar what kind, for example “Floral designs on the floor,” and what you already know. Confirm the plan to start. Checkout is simulated. Listings are public. Keep the same browser and cookies to return to your progress.
 
-The Worker reads VOICE_END and VOICE_LIMIT_PAISE from cloudflare/wrangler.jsonc. GET /health reports ready, expired, budget or unconfigured. This estimate is not a provider billing guarantee. The hosted Worker uses server secrets, D1 and a Pages service binding. Sarvam calls share a one-time estimated ₹160 usage allowance and stop by 31 December 2026 at 00:00 UTC. The practice version below remains available independently.
+The Worker reads VOICE_END and VOICE_LIMIT_PAISE from cloudflare/wrangler.jsonc. GET /health reports ready, expired, budget or unconfigured. This estimate is not a provider billing guarantee. The hosted Worker uses server secrets, D1 and a Pages service binding. Sarvam calls share a one-time estimated ₹160 usage allowance and stop by 1 February 2027 at 00:00 IST (subject to remaining free credits). The practice version below remains available independently.
 
 ### Public practice site
 

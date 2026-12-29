@@ -6,7 +6,7 @@ export const KEY_NAME = "SARVAM_API_KEY";
 const voices = catalog.voices;
 const limit = (env) => Math.min(Number(env.VOICE_LIMIT_PAISE ?? 16000), 16000);
 const active = (env) =>
-  Date.now() < Date.parse(env.VOICE_END ?? "2026-12-31T00:00:00Z");
+  Date.now() < Date.parse(env.VOICE_END ?? "2027-01-31T18:30:00Z");
 export async function availability(env) {
   if (!env[KEY_NAME]) return "unconfigured";
   if (!active(env)) return "expired";

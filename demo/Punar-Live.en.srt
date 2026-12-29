@@ -1,0 +1,63 @@
+1
+00:00:06,746 --> 00:00:10,677
+Punar: Namaste, I’m Punar. How can I help you today?
+
+2
+00:00:11,684 --> 00:00:13,524
+Learner: I want to learn rangoli.
+
+3
+00:00:17,508 --> 00:00:20,161
+Punar: What kind of Rangoli would you like to learn?
+
+4
+00:00:21,243 --> 00:00:23,643
+Learner: Floral designs on the floor.
+
+5
+00:00:28,157 --> 00:00:32,787
+Punar: What have you tried so far? It’s fine if this is your first time.
+
+6
+00:00:33,815 --> 00:00:36,375
+Learner: I already know basic dot patterns.
+
+7
+00:00:40,645 --> 00:00:47,459
+Punar: Let’s focus on Floral designs on the floor. We’ll build on what you know. Shall we start together?
+
+8
+00:00:48,401 --> 00:00:49,761
+Learner: Yes, please.
+
+9
+00:00:55,819 --> 00:01:01,808
+Punar: Make a small dot pattern on the floor. Take your time. Say “done” when you’re ready.
+
+10
+00:01:02,981 --> 00:01:04,181
+Learner: Done.
+
+11
+00:01:07,523 --> 00:01:12,054
+Punar: Completed. Connect the dots with curved lines to form a flower.
+
+12
+00:01:13,087 --> 00:01:14,287
+Learner: Stop.
+
+13
+00:01:21,425 --> 00:01:33,963
+Punar: Welcome back! Last completed · Step 1. Up next · Step 2. Connect the dots with curved lines to form a flower. Take your time. Say “done” when you’re ready.
+
+14
+00:01:34,852 --> 00:01:36,212
+Learner: Resume my lesson.
+
+15
+00:01:40,434 --> 00:01:47,145
+Punar: Connect the dots with curved lines to form a flower. Take your time. Say “done” when you’re ready.
+
+16
+00:01:47,948 --> 00:01:49,148
+Learner: Stop.

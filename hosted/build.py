@@ -23,7 +23,7 @@ assets = {
         else f.read_text(),
     ]
     for f in root.rglob("*")
-    if "--pages" not in sys.argv and f.is_file() and not f.name.startswith("_")
+    if "--pages" not in sys.argv and f.is_file() and f.suffix!=".mp4" and not f.name.startswith("_")
 }
 data = dict(
     assets=assets,

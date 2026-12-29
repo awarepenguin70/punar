@@ -177,7 +177,16 @@ assert.deepEqual(
   ).json(),
   { text: "फूल" },
 );
-Date.now = () => Date.UTC(2027, 0, 1);
+Date.now = () => Date.UTC(2027, 0, 31, 18, 29);
+assert.equal(
+  (
+    await (
+      await worker.fetch(new Request("https://punar.example/health"), env)
+    ).json()
+  ).voice,
+  true,
+);
+Date.now = () => Date.UTC(2027, 0, 31, 18, 30);
 const health = await (
   await worker.fetch(new Request("https://punar.example/health"), env)
 ).json();

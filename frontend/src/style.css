@@ -1188,3 +1188,35 @@ mark {
 .intake button {
   margin-inline-end: 0.5rem;
 }
+
+.purpose {
+  max-width: 36ch;
+  line-height: 1.45;
+}
+.learnerSummary {
+  margin: 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+.learnerSummary dt {
+  font-weight: 700;
+  color: var(--green);
+  margin-top: 0.5rem;
+}
+.learnerSummary dd {
+  margin: 0;
+}
+.profile,
+.recap {
+  margin-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.fallback {
+  margin: 1rem auto;
+  max-width: min(92%, 1120px);
+  font-weight: 600;
+}
+.watchDemo {
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

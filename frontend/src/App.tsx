@@ -1147,10 +1147,8 @@ export function App({
     explain(learner.preparing(lang));
     try {
       const backup = starter(profileDraft, lang, cards);
-      const deadline = backup
-        ? AbortSignal.any([signal, AbortSignal.timeout(12000)])
-        : signal;
-      const result: Plan = await ask("plan", name, profile, deadline).catch(
+      // The assistant client already bounds the full request, including regeneration.
+      const result: Plan = await ask("plan", name, profile, signal).catch(
         (error) => {
           signal.throwIfAborted();
           if (!backup) throw error;

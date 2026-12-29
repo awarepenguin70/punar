@@ -71,6 +71,17 @@ with sync_playwright() as pw:
             w.on("framereceived", lambda x: print(x[:110]) if "final" in x else None)
 
     p.on("websocket", ws)
+    # A visible lesson alone could be the bundled starter after a failed request.
+    plans = []
+
+    def track_plan(response):
+        if (
+            response.url.endswith("/api/assistant/message")
+            and response.request.post_data_json.get("task") == "plan"
+        ):
+            plans.append(response)
+
+    p.on("response", track_plan)
     p.goto(base)
     p.locator("[data-session]").first.click(timeout=8000)
     p.locator(".intake").wait_for(timeout=17000)
@@ -86,6 +97,8 @@ with sync_playwright() as pw:
     assert "rangoli" not in answers[0].lower()
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     state = p.request.get(base + "/api/state").json()
+    assert len(plans) == 1 and plans[0].ok
+    assert plans[0].json()["steps"] == state["plan"]["steps"]
     print(state["profile"], state["plan"]["project"])
     assert "floral" in state["profile"].lower() and "dot" in state["profile"].lower()
     assert "card" not in state["plan"]["project"].lower()

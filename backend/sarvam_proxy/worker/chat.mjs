@@ -1,5 +1,7 @@
 import { post, catalog } from "./client.mjs";
 import { bytes, check } from "../../../hosted/common.mjs";
+export class TruncatedCompletion extends Error {}
+
 /** POST /v2/chat/completions https://docs.sarvam.ai/api/token-factory/chat-completions
  * @param {object} env
  * @param {import("./types").Prompt} input
@@ -54,7 +56,11 @@ export async function complete(
     return result.body
       .pipeThrough(new TextDecoderStream())
       .pipeThrough(deltas());
-  const text = result.choices?.[0]?.message?.content;
+  const choice = result.choices?.[0];
+  if (task === "plan" && choice?.finish_reason === "length") {
+    throw new TruncatedCompletion();
+  }
+  const text = choice?.message?.content;
   check(typeof text === "string" && text.trim(), 502);
   return text.trim();
 }

@@ -148,6 +148,61 @@ globalThis.fetch = async () =>
 const plan = await (await ask("plan")).json();
 assert.deepEqual(plan.steps[0].supply_ids, [0]);
 assert.equal(plan.supplies[0].name, "chalk");
+const validPlan = globalThis.fetch;
+const profile = {
+  passion: "rangoli",
+  kind: "white flowers",
+  experience: "dot grids",
+  constraints: "ten minutes",
+};
+const personalized = { context: JSON.stringify(profile) };
+for (const [finish_reason, content] of [
+  ["length", '{"project":"rangoli","supplies":[' + " \n".repeat(500)],
+  ["stop", "{"],
+  ["stop", '{"steps":[]}'],
+]) {
+  const requests = [];
+  globalThis.fetch = async (_, init) => {
+    const payload = JSON.parse(init.body);
+    requests.push(payload);
+    return requests.length === 1
+      ? Response.json({ choices: [{ finish_reason, message: { content } }] })
+      : validPlan();
+  };
+  assert.equal(
+    (await (await ask("plan", personalized)).json()).steps.length,
+    3,
+  );
+  assert.equal(requests.length, 2);
+  assert.match(requests[0].messages[0].content, /minified JSON/);
+  assert.notEqual(
+    requests[0].messages[0].content,
+    requests[1].messages[0].content,
+  );
+  assert.equal(
+    requests[0].messages[1].content,
+    requests[1].messages[1].content,
+  );
+  for (const v of Object.values(profile))
+    assert.ok(requests[1].messages[1].content.includes(v));
+}
+count = 0;
+globalThis.fetch = async () => {
+  count++;
+  return Response.json({
+    choices: [{ finish_reason: "length", message: { content: "{" } }],
+  });
+};
+await ask("plan", {}, 502);
+assert.equal(count, 2);
+count = 0;
+globalThis.fetch = async () => {
+  count++;
+  return new Response(null, { status: 429 });
+};
+await ask("plan", {}, 429);
+assert.equal(count, 1);
+db.exec("DELETE FROM limits");
 const cue = { reply: "Draw a petal.", target: "lesson" };
 globalThis.fetch = async (url) =>
   url.endsWith("systemone")

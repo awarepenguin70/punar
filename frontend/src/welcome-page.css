@@ -4,7 +4,6 @@
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 24px;
   padding: 22px 0;
 }
@@ -18,7 +17,9 @@
 .arrivalBar .language {
   background: var(--paper);
 }
+/* Centre the hero in the space left under the top bar. */
 .arrivalBody {
+  margin-block: auto;
   display: grid;
   align-items: center;
   grid-template-columns: 1fr 1fr;
@@ -135,7 +136,9 @@
   .arrivalBar .logo svg {
     width: 28px;
   }
+  /* On phones, start right under the bar instead of floating mid-screen. */
   .arrivalBody {
+    margin-block: clamp(0px, 4svh - 24px, 20px) auto;
     display: flex;
     flex-direction: column;
     gap: 11px;

@@ -28,7 +28,7 @@ export function asksMaterials(q: string) {
     !asksPrice.test(q) &&
     !/\b(in|inside) (my |the )?(cart|basket)\b/i.test(q) &&
     !/\b(remove|delete|pay|checkout|video)\b/i.test(q) &&
-    /(?:\b(what|which|list|tell me|read|show me)\b.*\b(materials?|supplies|items|tools|things|buy|purchase|gather|shopping list|missing|need to get|should i get)\b|\bwhat (else |all )?(do i|would i|will i|do we|will we|i) (still )?need(?! to (?!start|begin|buy|get|bring))\b|\bwhat.s (still )?(left|missing)\b|^(anything else|what else|materials?|supplies|shopping list)[?!. ]*$)|क्या (क्या )?(चाहिए|लेना|खरीद)|क्या सामान|ಏನು ಬೇಕು|என்ன தேவை/i.test(
+    /(?:\b(what|which|list|tell me|read|show me)\b.*\b(materials?|supplies|items|tools|things|buy|purchase|gather|shopping list|missing|need to get|should i get)\b|\bwhat (else |all )?(do i|would i|will i|do we|will we|i) (still )?need(?! to (?!start|begin|buy|get|bring))\b|\bwhat.s (still )?(left|missing)\b|^(anything else|what else|materials?|supplies|shopping list)[?!. ]*$)|क्या (क्या )?(चाहिए|लेना|खरीद)|क्या सामान|ಇನ್ನೇನು ಬೇಕು|ಏನು ಬೇಕು|ಏನೇನು ಬೇಕು|ಯಾವ ಸಾಮಗ್ರಿ|என்ன தேவை/i.test(
       q,
     )
   );

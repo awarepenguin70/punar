@@ -168,6 +168,48 @@ with sync_playwright() as pw:
         assert [x["task"] for x in calls] == ["plan"]
         assert len(set(page.evaluate("replies"))) == len(page.evaluate("replies"))
         print(passion, "passed")
+    fail_plan = False
+    for language, topic, request, unsure, delegate, start, materials, owned, repeat in [
+        (
+            "kn",
+            "ತೋಟಗಾರಿಕೆ",
+            "ನನಗೆ ತೋಟಗಾರಿಕೆ ಕಲಿಯಬೇಕು.",
+            "ನನಗೆ ಗೊತ್ತಿಲ್ಲ.",
+            "ನೀವೇ ಆಯ್ಕೆ ಮಾಡಿ.",
+            "ಹೌದು.",
+            "ನನಗೆ ಏನು ಬೇಕು?",
+            "ನನ್ನ ಬಳಿ Ribbon ಇದೆ.",
+            "ಮತ್ತೆ.",
+        ),
+        (
+            "hi",
+            "रंगोली",
+            "मुझे रंगोली सीखना है।",
+            "मुझे नहीं पता।",
+            "आप ही बताइए।",
+            "हाँ, शुरू करो।",
+            "मुझे क्या सामान चाहिए?",
+            "मेरे पास Ribbon है।",
+            "फिर से।",
+        ),
+    ]:
+        page.context.clear_cookies()
+        page.reload()
+        page.locator("header select").first.select_option(language)
+        page.locator("[data-session]").first.click()
+        listening.wait_for()
+        calls.clear()
+        assert topic in say(0, request)
+        say(1, unsure)
+        assert topic in say(2, delegate)
+        say(3, start)
+        assert "Ribbon" in say(4, materials)
+        say(5, owned)
+        remaining = say(6, materials)
+        assert "Ribbon" not in remaining and "Cloth" in remaining
+        assert say(7, repeat) == remaining
+        assert [x["task"] for x in calls] == ["plan"]
+        print(language, "passed")
     browser.close()
     print(
         "Delegated choice, delayed echo, clarification and single plan request passed"

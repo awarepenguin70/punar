@@ -1389,10 +1389,14 @@ export function App({
               /^i (already )?(have|own|got) (a |an |some |the |my )?/,
               "",
             )
-            .replace(/ at home$/, "");
+            .replace(/ at home$/, "")
+            .replace(/^मेरे पास (?:पहले से )?(.+?) (?:पहले से )?हैं?$/, "$1")
+            .replace(/^ನನ್ನ ಬಳಿ (?:ಈಗಾಗಲೇ )?(.+?) (?:ಇದೆ|ಇವೆ)$/, "$1")
+            .normalize("NFC");
           const matches = required(plan, Math.max(0, next)).filter(
             (i) =>
-              plan.supplies[i].name.toLowerCase() === noun && !findItem(noun),
+              plan.supplies[i].name.toLowerCase().normalize("NFC") === noun &&
+              !findItem(noun),
           );
           if (matches.length === 1) {
             const i = matches[0];
@@ -1649,7 +1653,7 @@ export function App({
       proposed.current = "";
       transcript(words);
       if (
-        /^(repeat|again|say that again|repeat that|show me again|explain again|read that again|दोबारा|फिर से|दोबारा सुनाओ|ಮತ್ತೆ|மீண்டும்)$/.test(
+        /^(repeat|again|say that again|repeat that|show me again|explain again|read that again|दोबारा|फिर से|दोबारा सुनाओ|फिर से बताइए|फिर से बोलो|ಮತ್ತೆ ಹೇಳಿ|ಮತ್ತೆ|மீண்டும்)$/.test(
           plain,
         ) &&
         lastReply.current

@@ -121,3 +121,14 @@ assert.ok(
     "For this step you need a needle.",
   ),
 );
+
+for (const [request, topic] of [
+  ["ನನಗೆ ತೋಟಗಾರಿಕೆ ಕಲಿಯಬೇಕು.", "ತೋಟಗಾರಿಕೆ"],
+  ["ನನಗೆ ಬಾಲ್ಕನಿಯಲ್ಲಿ ತೋಟಗಾರಿಕೆ ಕಲಿಯಬೇಕು.", "ಬಾಲ್ಕನಿಯಲ್ಲಿ ತೋಟಗಾರಿಕೆ"],
+  ["मुझे रंगोली सीखनी है।", "रंगोली"],
+  ["मुझे ऊन की बुनाई सीखना है।", "ऊन की बुनाई"],
+])
+  assert.equal(justPassion(request), topic);
+assert.ok(!justPassion("मुझे रंगोली सीखनी है लेकिन मेरे पास समय कम है।"));
+assert.ok(delegatesChoice("नहीं पता, आप ही बताइये।"));
+assert.ok(delegatesChoice("ಗೊತ್ತಿಲ್ಲ, ನೀವೇ ಹೇಳಿ."));

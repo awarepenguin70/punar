@@ -50,7 +50,7 @@ export function useInterview(
       ) ||
       accepts.test(plain) ||
       isResume.test(plain) ||
-      /^(start it|let.s do that|yes,? (i.m ready|let.s start|go ahead)|okay,? let.s start|शुरू करें|हाँ शुरू करो)$/.test(
+      /^(start it|let.s do that|yes,? (i.m ready|let.s start|go ahead)|okay,? let.s start|शुरू करें|(?:हाँ|हां|जी)[, ]+शुरू (?:करो|करें|कीजिए)|ಹೌದು[, ]+ಶುರು ಮಾಡಿ)$/.test(
         plain,
       );
     if (learner.isRepeat(plain)) return lastReply.current;

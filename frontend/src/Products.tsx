@@ -79,7 +79,7 @@ export function changed(cart: Cart, id: string, n: number) {
 export function command(x: string) {
   if (/remove|delete|हट|निकाल|ತೆಗೆ|நீக்கு|அகற்று/i.test(x)) return "remove";
   if (
-    !/\b(no|not|never|don['’]t|haven['’]t)\b|नहीं/i.test(x) &&
+    !/\b(no|not|never|don['’]t|haven['’]t)\b|नहीं|ಇಲ್ಲ/i.test(x) &&
     /already have|already own|already got|^i (?:have|own) (?!to\b)|\bi(?: have| own|['’]ve got) (?:a|an|the|my|some)\b|पास है|मेरे पास|ನನ್ನ ಬಳಿ|என்னிடம்/i.test(
       x,
     )

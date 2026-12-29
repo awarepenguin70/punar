@@ -122,7 +122,18 @@ export const clean = (s: string) =>
 const named =
   /^(?:(?:i want to|i.d like to|i would like to|please) )?(?:learn |try |teach me |start )?(rangoli|hand embroidery|embroidery|balcony gardening|gardening|knitting|crochet|pottery|painting|sewing|रंगोली|कढ़ाई|बागवानी)$/i;
 export function justPassion(words: string) {
-  return clean(words).match(named)?.[1];
+  // Keep a named hobby even if the welcome model misses a short utterance.
+  // Compound requests with experience or constraints still go to the model.
+  const text = clean(words).normalize("NFC");
+  return (
+    text.match(named)?.[1] ??
+    text.match(
+      /^(?:मुझे |मैं )?(रंगोली|कढ़ाई|बागवानी|बालकनी में बागवानी|क्रोशिया|क्रोशे|सिलाई|बुनाई|ऊन की बुनाई|मिट्टी के बर्तन(?: बनाना)?|पेंटिंग)(?: सीख(?:ना|नी)(?: है| चाहती हूँ| चाहता हूँ)?)?$/,
+    )?.[1] ??
+    text.match(
+      /^(?:ನನಗೆ |ನಾನು )?(ರಂಗೋಲಿ|ಕಸೂತಿ|ತೋಟಗಾರಿಕೆ|ಬಾಲ್ಕನಿಯಲ್ಲಿ ತೋಟಗಾರಿಕೆ|ಕ್ರೋಶೆ|ಕ್ರೋಶಾ|ಉಣ್ಣೆ ಹೆಣೆಯುವುದು|ಹೆಣಿಗೆ|ಹೊಲಿಗೆ|ಮಣ್ಣಿನ ಪಾತ್ರೆ ಮಾಡುವುದು|ಚಿತ್ರಕಲೆ)(?: ಕಲಿಯ(?:ಬೇಕು| ಬೇಕು|ಲು ಇಷ್ಟ|ಬೇಕಿದೆ))?$/,
+    )?.[1]
+  );
 }
 export function merge(
   previous: Learner,
@@ -232,6 +243,12 @@ export function delegatesChoice(words: string) {
     .replace(/[.,!]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  if (
+    /^(?:(?:मुझे )?(?:नहीं पता|पता नहीं)[, ]*|(?:ನನಗೆ )?ಗೊತ್ತಿಲ್ಲ[, ]*)?(?:आप (?:ही )?(?:बताइए|बताइये|चुनिए|चुनें|चुन लो)|ನೀವೇ (?:ಆಯ್ಕೆ ಮಾಡಿ|ಹೇಳಿ|ಆರಿಸಿ|ಆಯ್ಕೆಮಾಡಿ))$/.test(
+      text,
+    )
+  )
+    return true;
   const choice = text
     .replace(/^punar +| +punar$/g, "")
     .replace(/^(?:please |can you |could you |will you )/, "");

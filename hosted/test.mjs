@@ -149,6 +149,27 @@ const plan = await (await ask("plan")).json();
 assert.deepEqual(plan.steps[0].supply_ids, [0]);
 assert.equal(plan.supplies[0].name, "chalk");
 const validPlan = globalThis.fetch;
+let languageAttempts = 0;
+globalThis.fetch = async () => {
+  if (++languageAttempts === 1) return validPlan();
+  const localStep = {
+    ...step,
+    title: "ಹೂವು",
+    instruction: "ಹೂವು ಬಿಡಿಸಿ",
+    materials: ["ಸೀಮೆಸುಣ್ಣ"],
+  };
+  return choice({
+    project: "ರಂಗೋಲಿ",
+    business: "ಮಾರಾಟ",
+    packaging: "ಕಾಗದ",
+    steps: [localStep, localStep, localStep],
+    supplies: [],
+  });
+};
+const localPlan = await (await ask("plan", { lang: "kn" })).json();
+assert.equal(languageAttempts, 2);
+assert.equal(localPlan.steps[0].instruction, "ಹೂವು ಬಿಡಿಸಿ");
+globalThis.fetch = validPlan;
 const profile = {
   passion: "rangoli",
   kind: "white flowers",

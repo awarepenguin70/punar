@@ -2342,17 +2342,6 @@ export function App({
               {story[0]}
             </button>
           </div>
-          {account && !practice && (
-            <AccountMenu
-              account={account}
-              lang={lang}
-              disabled={locked || chat.active || paying}
-              prepare={async () => {
-                silence();
-                await queue.current;
-              }}
-            />
-          )}
           <label className="language">
             <Globe size={19} />
             <select
@@ -2370,14 +2359,27 @@ export function App({
               ))}
             </select>
           </label>
-          <button
-            disabled={locked}
-            className="cartButton"
-            onClick={() => go(6)}
-          >
-            <ShoppingCart />
-            {t.cart} ({count(s.cart)})
-          </button>
+          <div className="headerActions">
+            {account && !practice && (
+              <AccountMenu
+                account={account}
+                lang={lang}
+                disabled={locked || chat.active || paying}
+                prepare={async () => {
+                  silence();
+                  await queue.current;
+                }}
+              />
+            )}
+            <button
+              disabled={locked}
+              className="cartButton"
+              onClick={() => go(6)}
+            >
+              <ShoppingCart />
+              {t.cart} ({count(s.cart)})
+            </button>
+          </div>
         </div>
       </header>
       {!practice && !live && (

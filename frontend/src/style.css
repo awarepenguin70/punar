@@ -606,6 +606,10 @@ audio {
   .cartButton {
     width: 100%;
   }
+  header .headerActions > * {
+    flex: 1;
+    justify-content: center;
+  }
   .supply .row > * {
     width: 100%;
   }
@@ -1450,9 +1454,32 @@ mark {
 .accountModal h2 {
   margin: 0;
 }
-.accountButton {
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+/* Guest/account and cart share one pill shape so they read as a pair. */
+.headerActions .accountButton,
+.headerActions .cartButton {
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid #849e92;
+  border-radius: 26px;
   font-size: 17px;
   gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.headerActions .accountButton {
+  background: white;
+  text-decoration: none;
+}
+.headerActions svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
 @media (max-width: 660px) {
@@ -1467,13 +1494,14 @@ mark {
   header .row:has(.accountButton) .whyLink {
     grid-column: 1/-1;
   }
-  header .accountButton {
-    justify-self: start;
-    padding: 0;
+  header .row:has(.accountButton) .headerActions {
+    grid-column: 1/-1;
+    justify-content: flex-end;
   }
-  header .row:has(.accountButton) .cartButton {
-    justify-self: end;
-    width: auto;
+  header .headerActions .accountButton,
+  header .headerActions .cartButton {
+    font-size: 16px;
+    padding: 8px 14px;
   }
   .passionRail .pad {
     padding: 16px;

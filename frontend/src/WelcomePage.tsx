@@ -70,6 +70,9 @@ export function WelcomePage({
           <Flower2 />
           punar
         </span>
+        <a href="#purpose" target="_self" id="purposeLink">
+          {purpose[lang][0]}
+        </a>
         <label className="language">
           <Globe />
           <select
@@ -113,10 +116,6 @@ export function WelcomePage({
           <p className="arrivalNote">{choice}</p>
         </div>
       </div>
-      <a href="#purpose" target="_self" id="purposeLink">
-        <Flower2 />
-        {purpose[lang][0]}
-      </a>
     </main>
   );
 }

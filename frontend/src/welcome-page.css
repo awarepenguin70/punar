@@ -106,12 +106,22 @@
   max-width: 39ch;
   font-weight: 500;
 }
-.arrival #purposeLink {
-  align-self: center;
-  gap: 8px;
+.arrivalBar {
+  gap: 8px 16px;
 }
-.arrival #purposeLink svg {
-  color: var(--clay);
+/* Purpose sits at the top, just before the language picker. */
+.arrivalBar #purposeLink {
+  margin-left: auto;
+  min-height: 48px;
+  font-size: 18px;
+}
+.arrivalBar .language {
+  margin-left: 0;
+}
+.arrivalBar .logo,
+.arrivalBar #purposeLink {
+  flex: none;
+  white-space: nowrap;
 }
 @media (max-width: 780px) {
   .arrival {
@@ -169,5 +179,20 @@
   }
   .arrivalNote.arrivalNote {
     font-size: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .arrivalBar {
+    gap: 6px;
+  }
+  .arrivalBar .logo {
+    font-size: 28px;
+  }
+  .arrivalBar .logo svg {
+    width: 24px;
+  }
+  .arrivalBar #purposeLink {
+    font-size: 16px;
+    padding-inline: 4px;
   }
 }

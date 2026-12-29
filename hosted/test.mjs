@@ -271,3 +271,86 @@ assert.equal(health.voice, false);
 console.log(
   "Orders, provider failures, onboarding, plans, coaching, translation and expiry passed",
 );
+
+// Local test issuer only. The Worker still verifies a signed, single-use token.
+db.exec(
+  fs.readFileSync(
+    new URL("../cloudflare/0002_google.sql", import.meta.url),
+    "utf8",
+  ),
+);
+cookie = "";
+await test("state");
+const guestCookie = cookie;
+await test("state", "PUT", { lang: "kn" });
+await test("account/challenge", "POST", {}, 403);
+env.GOOGLE_CLIENT_ID = "test-client";
+const pair = await crypto.subtle.generateKey(
+  {
+    name: "RSASSA-PKCS1-v1_5",
+    modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]),
+    hash: "SHA-256",
+  },
+  true,
+  ["sign", "verify"],
+);
+const pub = await crypto.subtle.exportKey("jwk", pair.publicKey);
+globalThis.fetch = async (url) => {
+  assert.equal(String(url), "https://www.googleapis.com/oauth2/v3/certs");
+  return Response.json({ keys: [{ ...pub, kid: "test", use: "sig" }] });
+};
+const encode = (value) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+async function credential(overrides = {}) {
+  const { nonce } = await (await test("account/challenge", "POST", {})).json();
+  const now = Math.floor(Date.now() / 1000);
+  const message =
+    encode({ alg: "RS256", kid: "test" }) +
+    "." +
+    encode({
+      iss: "accounts.google.com",
+      sub: "learner",
+      aud: "test-client",
+      nonce,
+      iat: now,
+      exp: now + 300,
+      ...overrides,
+    });
+  const signature = await crypto.subtle.sign(
+    pair.privateKey.algorithm.name,
+    pair.privateKey,
+    new TextEncoder().encode(message),
+  );
+  return {
+    credential: message + "." + Buffer.from(signature).toString("base64url"),
+  };
+}
+for (const bad of [
+  { aud: "other" },
+  { nonce: "other" },
+  { iss: "other" },
+  { exp: 0 },
+])
+  await test("account/google", "POST", await credential(bad), 401);
+const proof = await credential();
+await test("account/google", "POST", proof);
+const signed = guestCookie + "; " + cookie;
+cookie = signed;
+assert.equal((await (await test("account")).json()).signedIn, true);
+assert.equal((await (await test("state")).json()).lang, "en");
+cookie = signed;
+await test("state", "PUT", { lang: "hi" });
+await test("account/logout", "POST", {});
+cookie = signed;
+assert.equal((await (await test("state")).json()).lang, "kn");
+await test("account/google", "POST", proof, 401);
+cookie = "";
+await test("state");
+const another = cookie;
+await test("account/google", "POST", await credential());
+cookie = another + "; " + cookie;
+assert.equal((await (await test("state")).json()).lang, "hi");
+console.log(
+  "Guest isolation, Google claims, saved progress, replay and logout passed",
+);

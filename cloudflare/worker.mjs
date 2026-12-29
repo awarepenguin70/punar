@@ -37,6 +37,10 @@ export default {
     return app.fetch(req, { ...env, BUCKET: photos(env.DB) });
   },
   async scheduled(_, env) {
+    if (env.GOOGLE_CLIENT_ID)
+      await env.DB.prepare("DELETE FROM google_sessions WHERE expires<=?")
+        .bind(Date.now())
+        .run();
     const min = Math.floor(Date.now() / 60000);
     await env.DB.prepare(
       "DELETE FROM limits WHERE (name LIKE 'ip:%' OR name LIKE 'socket:%' OR name LIKE 'voice:%') AND substr(name,-8)< ?",

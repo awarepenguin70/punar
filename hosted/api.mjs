@@ -1,3 +1,4 @@
+import { account, login } from "./account.mjs";
 import {
   check,
   problem,
@@ -63,7 +64,9 @@ async function api(req, env, url) {
     ?.match(/(?:^|;\s*)__Host-punar=([a-f0-9]{64})(?:;|$)/)?.[1];
   check(token || (path === "/api/state" && !write), 401);
   const sid = token || nextID() + nextID(),
-    owner = await hash(sid);
+    guest = await hash(sid),
+    active = await account(req, env, guest),
+    owner = active?.owner ?? guest;
   const query = (s, ...a) => sql(db, s, ...a);
   if (write || path === "/api/voice/stream") {
     const ip = req.headers.get("CF-Connecting-IP");
@@ -122,6 +125,8 @@ async function api(req, env, url) {
     }
     check(b && typeof b === "object");
   }
+  if (path === "/api/account" || path.startsWith("/api/account/"))
+    return login(req, env, path, guest, active, b);
   if (path === "/api/state" && method === "PUT")
     return saveState(query, owner, b);
   if (path === "/api/state" && method === "DELETE")

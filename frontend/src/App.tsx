@@ -1,3 +1,5 @@
+import { AccountMenu } from "./AccountMenu";
+import { PassionRail } from "./PassionRail";
 import { starter } from "./starters";
 import { purpose, narrator } from "./purpose";
 import { dictate } from "./speechStream";
@@ -1174,11 +1176,14 @@ export function App({
       choose(h);
       return;
     }
+    startTopic(h.name);
+  }
+  function startTopic(name: string) {
     clear();
     setCandidateKind("");
     editCommand(false);
     if (s.choices) update({ choices: null });
-    promptLearner({ ...learner.empty, passion: h.name });
+    promptLearner({ ...learner.empty, passion: name });
     window.scrollTo(0, 0);
   }
   const discovery = useRef(0);
@@ -1381,9 +1386,19 @@ export function App({
         }
       }
       if (!waitingRef.current) {
-        // Generated supplies may not have a product ID. Only mark an exact,
-        // unambiguous match in this step, never guess from an unrelated noun.
-        if (plan && !asksMaterials(plain) && command(plain) === "own") {
+        const selecting = last === "identifySupply";
+        const position = selecting
+          ? Math.max(
+              ordinal(plain),
+              /^[1-9]$/.test(plain) ? Number(plain) - 1 : -1,
+              ["एक", "दो", "तीन", "चार", "पाँच", "छह"].indexOf(plain),
+              ["ಒಂದು", "ಎರಡು", "ಮೂರು", "ನಾಲ್ಕು", "ಐದು", "ಆರು"].indexOf(plain),
+            )
+          : -1;
+        if (
+          plan &&
+          (position >= 0 || (!asksMaterials(plain) && command(plain) === "own"))
+        ) {
           const noun = plain
             .replace(
               /^i (already )?(have|own|got) (a |an |some |the |my )?/,
@@ -1393,14 +1408,39 @@ export function App({
             .replace(/^मेरे पास (?:पहले से )?(.+?) (?:पहले से )?हैं?$/, "$1")
             .replace(/^ನನ್ನ ಬಳಿ (?:ಈಗಾಗಲೇ )?(.+?) (?:ಇದೆ|ಇವೆ)$/, "$1")
             .normalize("NFC");
-          const matches = required(plan, Math.max(0, next)).filter(
-            (i) =>
-              plan.supplies[i].name.toLowerCase().normalize("NFC") === noun &&
-              !findItem(noun),
+          const ids = required(plan, Math.max(0, next)).filter(
+            (i) => !plan.supplies[i].optional && items[i] === "need",
           );
-          if (matches.length === 1) {
-            const i = matches[0];
+          const matches = ids.filter(
+            (i) =>
+              plan.supplies[i].name.toLowerCase().normalize("NFC") === noun,
+          );
+          const selected =
+            position >= 0
+              ? ids[position]
+              : matches.length === 1 && !findItem(noun)
+                ? matches[0]
+                : undefined;
+          if (
+            selected === undefined &&
+            ids.length &&
+            (lang === "hi" || lang === "kn") &&
+            (position >= 0 ||
+              (!findItem(noun) && !/^(मेरे पास है|ನನ್ನ ಬಳಿ ಇದೆ)$/.test(plain)))
+          ) {
+            proposed.current = "identifySupply";
+            const choices = ids
+              .map((i, j) => j + 1 + ". " + plan.supplies[i].name)
+              .join(". ");
+            return (lastReply.current =
+              (lang === "hi"
+                ? "कौन सा सामान आपके पास है? उसका नंबर बोलिए। "
+                : "ನಿಮ್ಮ ಬಳಿ ಯಾವುದು ಇದೆ? ಅದರ ಸಂಖ್ಯೆ ಹೇಳಿ. ") + choices);
+          }
+          if (selected !== undefined) {
+            const i = selected;
             setItem(i, "own");
+            remember(s);
             const updated = items.map((v, j) => (i === j ? "own" : v));
             return (lastReply.current = [
               lang === "en"
@@ -2271,6 +2311,16 @@ export function App({
               {story[0]}
             </button>
           </div>
+          {!practice && (
+            <AccountMenu
+              lang={lang}
+              disabled={locked || chat.active || paying}
+              prepare={async () => {
+                silence();
+                await queue.current;
+              }}
+            />
+          )}
           <label className="language">
             <Globe size={19} />
             <select
@@ -2307,12 +2357,6 @@ export function App({
       {practice && !chat.active && (
         <aside className="practiceBanner">
           <strong>{t.localCheckout}</strong>
-          <a
-            href={import.meta.env.BASE_URL + "demo.mp4"}
-            rel="noopener noreferrer"
-          >
-            {t.watch} · Sarvam · हिन्दी · 1:20
-          </a>
         </aside>
       )}
       <details className="access">
@@ -2578,14 +2622,6 @@ export function App({
                         {guide}
                       </details>
                     )}
-                    {import.meta.env.VITE_DEMO &&
-                      !interviewing &&
-                      !chat.active &&
-                      !plan && (
-                        <a className="watchDemo" href="/demo.mp4">
-                          {t.watch} · Punar · English · 1:52
-                        </a>
-                      )}
                     {!live && (
                       <small>{EngineClass ? t.browser : t.unavailable}</small>
                     )}
@@ -2653,19 +2689,24 @@ export function App({
                       {s.choices.reply} {read(s.choices.reply)}
                     </p>
                   )}
-                  <div className="grid">
-                    {options.map((h, i) => (
-                      <article key={i}>
-                        {!s.choices && (
-                          <div className={"art a" + i}>
-                            <Art i={i} />
-                          </div>
-                        )}
-                        <div className="pad">
-                          <h3>{h.name}</h3>
-                          {live && personalized && !s.choices ? (
-                            <p>{copy.examples[i]}</p>
-                          ) : (
+                  {live && personalized && !s.choices ? (
+                    <PassionRail
+                      lang={lang}
+                      names={options.map((h) => h.name)}
+                      label={copy.explore}
+                      onPick={startTopic}
+                    />
+                  ) : (
+                    <div className="grid">
+                      {options.map((h, i) => (
+                        <article key={i}>
+                          {!s.choices && (
+                            <div className={"art a" + i}>
+                              <Art i={i} />
+                            </div>
+                          )}
+                          <div className="pad">
+                            <h3>{h.name}</h3>
                             <>
                               <small>
                                 {h.level} · {h.time}
@@ -2688,18 +2729,18 @@ export function App({
                                 {read(h.name + ". " + h.why + " " + h.start)}
                               </details>
                             </>
-                          )}
-                          <button
-                            className="light"
-                            onClick={() => startFromCard(h)}
-                          >
-                            {live && personalized ? copy.explore : t.start}
-                            <ArrowRight />
-                          </button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
+                            <button
+                              className="light"
+                              onClick={() => startFromCard(h)}
+                            >
+                              {live && personalized ? copy.explore : t.start}
+                              <ArrowRight />
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </>

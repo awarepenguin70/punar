@@ -54,4 +54,7 @@ function Bootstrap() {
     />
   );
 }
+window.addEventListener("storage", (event) => {
+  if (event.key === "punar-account-change") location.reload();
+});
 createRoot(document.getElementById("root")!).render(<Bootstrap />);

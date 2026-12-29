@@ -1378,3 +1378,79 @@ mark {
     font-size: 1.09em;
   }
 }
+.passionRail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max(min(85%, 320px), calc((100% - 40px) / 3));
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: var(--green) var(--mint);
+  padding: 10px 0 18px;
+}
+.passionRail article {
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+}
+.passionRail .pad {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.passionRail h3 {
+  margin: 0 0 12px;
+}
+.railNav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  font-weight: 600;
+}
+.motif {
+  height: 138px;
+  display: grid;
+  place-items: center;
+}
+.motif svg {
+  height: 112px;
+  width: 112px;
+  padding: 15px;
+  border-radius: 50%;
+  border: 2px dashed var(--clay);
+  color: var(--green);
+  transform: rotate(-10deg);
+}
+.accountModal {
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  width: min(94%, 440px);
+  padding: clamp(14px, 4vw, 32px);
+  border-radius: 24px;
+  box-shadow: 0 14px 56px #10382d38;
+}
+.accountModal::backdrop {
+  background: #0f332f75;
+}
+.accountModal button,
+.accountModal div {
+  margin: 8px auto;
+  display: flex;
+  justify-content: center;
+}
+.accountModal button {
+  font-size: clamp(16px, 4vw, 19px);
+  padding-inline: 10px;
+}
+.accountModal h2 {
+  margin: 0;
+}
+.accountButton {
+  font-size: 17px;
+  gap: 6px;
+}

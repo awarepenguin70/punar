@@ -208,6 +208,10 @@ with sync_playwright() as pw:
         remaining = say(6, materials)
         assert "Ribbon" not in remaining and "Cloth" in remaining
         assert say(7, repeat) == remaining
+        unknown = "मेरे पास चोरी है।" if language == "hi" else "ನನ್ನ ಬಳಿ ವಸ್ತು ಇದೆ."
+        assert "1. Cloth" in say(8, unknown)
+        say(9, "1")
+        assert "Cloth" not in say(10, materials)
         assert [x["task"] for x in calls] == ["plan"]
         print(language, "passed")
     browser.close()

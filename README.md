@@ -128,7 +128,17 @@ An AudioWorklet sends 100 ms mono 16 kHz PCM16 frames to [Saaras v4](backend/sar
 
 Simple commands run directly. Ambiguous instructions use Prism and Sarvam 105B with screen context. Structured actions wait for validation. The proxy reads coaching deltas from SSE. Punar speaks only after the complete cue passes validation. [Bulbul v4 Flash](backend/sarvam_proxy/README.md) streams linear16 into scheduled Web Audio buffers. The 261 persona IDs are a snapshot of the [streaming schema](backend/sarvam_proxy/README.md). English–Hindi personas appear under both languages. Recheck the schema when updating the model. REST remains available for previews and single reads.
 
+### Guest and Google accounts
+
+Guest access opens immediately. Sign in opens a choice between Google and continuing as a guest. Each Google account has separate lessons, orders and listings. Signing out restores this browser’s guest progress. Guest data is never automatically attached to a Google account.
+
+The hosted Worker uses Google Identity Services and verifies the signed ID token with jose, a single-use challenge and Google's public keys. It stores a hashed account identifier and a seven-day session in D1. It does not store the Google credential, email or name. The standalone Python version is guest-only.
+
+For Google login, create a Web application client in [Google Auth Platform](https://console.cloud.google.com/auth/clients). Register the exact Pages origin under Authorized JavaScript origins. Apply cloudflare/0002_google.sql to the same D1 database before setting GOOGLE_CLIENT_ID on the API Worker. The client ID is public. No Google client secret is required. Without the ID, guest learning remains available.
+
 ### Reproduce the hosted build
+
+Run `npm ci --prefix hosted --ignore-scripts` before building or testing the Worker.
 
 Use Node 22.16+ with node:sqlite, npm, Python 3.12 and an activated environment with backend/requirements.txt. Install frontend dependencies with `npm ci --prefix frontend`. Run the following from the repo root. Wrangler 4.172.1 was used for deployment. Use your own account and unique names when forking. Replace the D1 ID, Worker name, PUBLIC_ORIGIN, Pages name and service binding in cloudflare/wrangler.jsonc and cloudflare/pages/wrangler.json. Create the database and Pages project once. Keep the Pages project on the original Pages service for this binding configuration.
 

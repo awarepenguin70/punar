@@ -1335,7 +1335,12 @@ export function App({
             plain,
           )
         ) {
-          return interview(words, signal);
+          const reply = await interview(words, signal);
+          // Keep an unchanged cue visible without speaking it back into
+          // the live microphone. Learners can still ask to hear it again.
+          if (realtime && reply === pendingQuestion && !learner.isRepeat(plain))
+            return "";
+          return reply;
         }
       }
       if (!waitingRef.current) {

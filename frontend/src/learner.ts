@@ -104,7 +104,9 @@ export function summary(p: Learner, lang: Lang) {
       "Let’s focus on " +
       topic +
       ". " +
-      (/never|first time|beginner|^no$|new to/i.test(p.experience)
+      (/never|first time|beginner|^no$|^nope$|nothing|no experience|not yet|new to/i.test(
+        p.experience,
+      )
         ? "We’ll start from the basics."
         : "We’ll build on what you know.")
     );
@@ -221,3 +223,44 @@ export function merge(
       .slice(-85),
   };
 }
+
+// Match a whole answer so "anything except flowers" still goes to the interview.
+export function delegatesChoice(words: string) {
+  const text = clean(words)
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[.,!]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /^(?:(?:i'm|i am) (?:fine|okay|ok|happy) with )?(?:anything(?: is fine| works| will do)?(?: (?:just )?whatever works)?|whatever(?: works| you suggest| you think is best)?|(?:please )?you (?:choose|decide|pick)|(?:choose|pick) for me|no preference|i (?:don't|do not) mind|कुछ भी(?: चलेगा)?|आप चुनिए|कुछ भी ठीक है)$/.test(
+    text,
+  );
+}
+
+export function suggestedGoal(passion: string, lang: Lang) {
+  if (lang === "en") {
+    if (/embroidery/i.test(passion)) return "a running stitch on scrap cloth";
+    if (/rangoli/i.test(passion)) return "a small flower rangoli on the floor";
+    if (/garden/i.test(passion)) return "growing mint in a pot";
+    return "a simple first project in " + passion;
+  }
+  return (
+    passion +
+    " · " +
+    {
+      hi: "एक आसान अभ्यास",
+      kn: "ಸರಳ ಅಭ್ಯಾಸ",
+      ta: "எளிய பயிற்சி",
+      bn: "সহজ অনুশীলন",
+      gu: "સરળ અભ્યાસ",
+      ml: "ലളിതമായ പരിശീലനം",
+      mr: "सोपा सराव",
+      or: "ସରଳ ଅଭ୍ୟାସ",
+      pa: "ਸੌਖਾ ਅਭਿਆਸ",
+      te: "సులభమైన అభ్యాసం",
+    }[lang]
+  );
+}
+
+export const isRepeat = (plain: string) =>
+  /^(repeat|again|say that again|दोबारा|फिर से|ಮತ್ತೆ|மீண்டும்)$/.test(plain);

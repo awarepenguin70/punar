@@ -20,7 +20,7 @@ jobs:
       - run: playwright install --with-deps chromium
       - run: |
           export CHROME_CHANNEL=''
-          for suite in browser voice_browser shop_browser cart_browser conversation_browser interruption_browser layout_browser guided_browser video_browser catalog_browser languages_browser recovery_browser; do
+          for suite in browser voice_browser shop_browser cart_browser conversation_browser interruption_browser layout_browser guided_browser video_browser catalog_browser languages_browser recovery_browser interview_browser; do
             DB_PATH="$(mktemp)" uvicorn backend.main:app --port 8173 --no-access-log &
             pid=$!
             curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8173/health

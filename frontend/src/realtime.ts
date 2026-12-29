@@ -1,3 +1,4 @@
+import { isPlaybackEcho } from "./echo";
 import type { Options, Phase } from "./conversation";
 import { localCommand } from "./i18n";
 const metric = (event: string, ms = 0) =>
@@ -39,6 +40,7 @@ export async function converse(
       first = true,
       spoken = "",
       pending = "",
+      lastPlayback = -Infinity,
       lastSpeech = performance.now(),
       lastVoice = 0,
       lastEnd = 0,
@@ -54,6 +56,7 @@ export async function converse(
       const old = tts;
       tts = undefined;
       old?.close();
+      if (nodes.size) lastPlayback = performance.now();
       for (const n of nodes) {
         n.onended = null;
         n.stop();
@@ -88,11 +91,11 @@ export async function converse(
     signal.addEventListener("abort", () => finish("ended"), { once: true });
     const speak = (text: string) => {
       if (ended || signal.aborted) return;
-      current().display(text);
       if (!text.trim()) {
         phase("listening");
         return;
       }
+      current().display(text);
       spoken = text;
       const w = socket("tts");
       tts = w;
@@ -139,6 +142,7 @@ export async function converse(
         drain = window.setTimeout(
           () => {
             tts = undefined;
+            lastPlayback = performance.now();
             lastSpeech = performance.now();
             phase("listening");
           },
@@ -215,11 +219,13 @@ export async function converse(
           const text = m.text?.trim();
           if (
             !text ||
-            (text.length > 8 &&
-              spoken.toLowerCase().includes(text.toLowerCase()) &&
-              now - lastSpeech < 300)
-          )
+            ((!!tts || now - lastPlayback < 5000) &&
+              isPlaybackEcho(text, spoken))
+          ) {
+            if (!pending) caption("");
+            else settle = window.setTimeout(processTurn, 170);
             return;
+          }
           pending = (pending + " " + text).trim();
           caption(pending);
           clearTimeout(settle);
@@ -235,7 +241,7 @@ export async function converse(
         ready = false;
         clearTimeout(watch);
         metric("stt_close", e.code);
-        if ([4029,4005,4006,4007,1008].includes(e.code) || ++retries > 3) {
+        if ([4029, 4005, 4006, 4007, 1008].includes(e.code) || ++retries > 3) {
           finish("voiceFailed");
           return;
         }

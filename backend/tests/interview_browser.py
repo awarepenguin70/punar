@@ -1,0 +1,106 @@
+"""Exercise delayed speaker echo and goal delegation without provider calls."""
+
+import os
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel=os.getenv("CHROME_CHANNEL", "chrome") or None)
+    page = browser.new_page()
+    page.set_default_timeout(5000)
+    page.route("**/health", lambda r: r.fulfill(json={"voice": True, "realtime": True}))
+    page.add_init_script("""
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.ctx = new AudioContext();
+      return ctx.createMediaStreamDestination().stream;
+    };
+    window.replies = [];
+    window.WebSocket = class {
+      readyState=1;
+      bufferedAmount=0;
+      constructor(url) {
+        this.input = url.searchParams.get("kind")==="stt";
+        if(this.input) window.input = this;
+        setTimeout(()=>{
+          this.onopen?.();
+          if(this.input) this.emit({event:"session.begin"});
+        }, 10);
+      }
+      emit(msg) { this.onmessage({data:JSON.stringify(msg)}); }
+      send(text) {
+        if(this.input) return;
+        replies.push(text);
+        this.onmessage({data:btoa("a".repeat(3200))});
+        this.close();
+      }
+      close(){this.onclose?.({code:1000});}
+    };
+    """)
+    calls = []
+
+    def assistant(route):
+        data = route.request.post_data_json
+        calls.append(data)
+        if data["task"] == "plan":
+            route.fulfill(
+                json={
+                    "project": "Running stitch",
+                    "reply": "Start here.",
+                    "business": "Sample",
+                    "packaging": "Paper",
+                    "supplies": [],
+                    "steps": [
+                        dict(title=x, instruction=x, minutes=5, needs="Thread", query=x)
+                        for x in ["Thread the needle", "Make a stitch", "Tie a knot"]
+                    ],
+                }
+            )
+            return
+        route.fulfill(
+            json={
+                "passion": "",
+                "kind": "",
+                "constraints": "",
+                "experience": "",
+                "intent": "learn",
+                "reply": "",
+            }
+        )
+
+    page.route("**/api/assistant/message", assistant)
+    page.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
+    page.locator("[data-session]").first.click()
+    listening = page.locator("[data-phase=listening]").first
+    listening.wait_for()
+
+    def say(idx, text, reply=True):
+        count = page.evaluate("replies.length")
+        page.evaluate(
+            "([idx,text])=>input.emit({event:'transcript.final',idx,text})", [idx, text]
+        )
+        if not reply:
+            page.wait_for_timeout(550)
+            assert page.evaluate("replies.length") == count
+            return
+        page.wait_for_function("n=>replies.length>n", arg=count)
+        listening.wait_for()
+        return page.evaluate("replies.at(-1)")
+
+    assert "What kind" in say(0, "I want to learn hand embroidery.")
+    assert "tried" in say(1, "I'm fine with anything, just whatever works.")
+    prompt = say(2, "It's my first time.")
+    assert "running stitch" in prompt and "whatever works" not in prompt
+    page.wait_for_timeout(500)
+    say(3, prompt.lower().replace("’", "'"), False)
+    assert not calls
+    assert "Say ‘start’" in say(4, "Hmm.")
+    assert len(calls) == 1
+    say(5, "Whatever works.", False)
+    assert "Say ‘start’" in say(6, "repeat")
+    assert "Thread the needle" in say(7, "Yeah, let's start.")
+    page.locator(".guidedLesson").wait_for()
+    assert [x["task"] for x in calls] == ["welcome", "plan"]
+    assert "running stitch" in calls[-1]["question"]
+    browser.close()
+    print(
+        "Delegated choice, delayed echo, clarification and single plan request passed"
+    )

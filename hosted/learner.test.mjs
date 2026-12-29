@@ -65,3 +65,28 @@ assert.equal(
 console.log(
   "Interest, prior experience, corrections, topic switches and combined answers passed",
 );
+
+import { delegatesChoice, suggestedGoal } from "../frontend/src/learner.ts";
+import { isPlaybackEcho } from "../frontend/src/echo.ts";
+for (const phrase of [
+  "I'm fine with anything, just whatever works.",
+  "Anything is fine",
+  "You choose",
+  "कुछ भी चलेगा",
+]) {
+  assert.ok(delegatesChoice(phrase));
+}
+assert.ok(!delegatesChoice("Anything except flowers"));
+assert.match(suggestedGoal("Hand embroidery", "en"), /running stitch/);
+assert.match(suggestedGoal("Rangoli", "en"), /floor/);
+assert.match(suggestedGoal("Pottery", "en"), /Pottery/);
+const prompt =
+  "Let’s focus on a running stitch. We’ll start from the basics. Shall we start together?";
+assert.ok(
+  isPlaybackEcho(
+    "We'll start from the basics, shall we start together?",
+    prompt,
+  ),
+);
+assert.ok(!isPlaybackEcho("Start", prompt));
+assert.ok(!isPlaybackEcho("I'd prefer a different stitch", prompt));

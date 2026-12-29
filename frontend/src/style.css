@@ -1454,3 +1454,35 @@ mark {
   font-size: 17px;
   gap: 6px;
 }
+
+@media (max-width: 660px) {
+  header .row:has(.accountButton) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  header .row:has(.accountButton) .language {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  header .row:has(.accountButton) .whyLink {
+    grid-column: 1/-1;
+  }
+  header .accountButton {
+    justify-self: start;
+    padding: 0;
+  }
+  header .row:has(.accountButton) .cartButton {
+    justify-self: end;
+    width: auto;
+  }
+  .passionRail .pad {
+    padding: 16px;
+  }
+  .passionRail .pad button {
+    padding-inline: 0;
+    font-size: 16px;
+  }
+}
+.railNav {
+  margin-left: auto;
+}

@@ -26,6 +26,7 @@ with sync_playwright() as pw:
         p.locator("header select").select_option(lang)
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), lang
         assert rail.evaluate("e=>e.scrollWidth>e.clientWidth")
+        assert len(set(rail.locator("h3").all_text_contents())) == 9, lang
     p.locator("header select").select_option("en")
     p.locator(".railNav button").last.click()
     p.wait_for_function("()=>document.querySelector('.passionRail').scrollLeft>150")

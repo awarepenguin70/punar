@@ -2668,22 +2668,24 @@ export function App({
                 )}
               {!mode && !interviewing && (
                 <>
-                  <div className="row spread">
-                    <h2 id="craftList" tabIndex={-1}>
-                      {t.explore}
-                    </h2>
-                    {s.choices && (
-                      <button
-                        className="light"
-                        onClick={() => {
-                          type(first || s.profile.split(" / ")[0]);
-                          show("intro");
-                        }}
-                      >
-                        {t.edit}
-                      </button>
-                    )}
-                  </div>
+                  {(!live || !personalized || s.choices) && (
+                    <div className="row spread">
+                      <h2 id="craftList" tabIndex={-1}>
+                        {t.explore}
+                      </h2>
+                      {s.choices && (
+                        <button
+                          className="light"
+                          onClick={() => {
+                            type(first || s.profile.split(" / ")[0]);
+                            show("intro");
+                          }}
+                        >
+                          {t.edit}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {s.choices && (
                     <p>
                       {s.choices.reply} {read(s.choices.reply)}

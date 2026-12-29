@@ -10,16 +10,9 @@ import {
   Shell,
 } from "lucide-react";
 import { Art } from "./Art";
-import type { Lang } from "./i18n";
+import { labels, type Lang } from "./i18n";
 const more: Record<Lang, string[]> = {
-  en: [
-    "Balcony gardening",
-    "Crochet",
-    "Knitting",
-    "Sewing",
-    "Pottery",
-    "Painting",
-  ],
+  en: ["Gardening", "Crochet", "Knitting", "Sewing", "Pottery", "Painting"],
   hi: [
     "बालकनी में बागवानी",
     "क्रोशिया",
@@ -37,41 +30,20 @@ const more: Record<Lang, string[]> = {
     "ಚಿತ್ರಕಲೆ",
   ],
   ta: ["பால்கனி தோட்டம்", "குரோஷே", "கம்பளி பின்னல்", "தையல்", "மண்பாண்டம்", "ஓவியம்"],
-  te: ["బాల్కనీ తోట", "క్రోషే", "అల్లిక", "కుట్టుపని", "కుండల తయారీ", "చిత్రలేఖనం"],
-  bn: [
-    "বারান্দায় বাগান",
-    "কুরুশের কাজ",
-    "উল বোনা",
-    "সেলাই",
-    "মাটির কাজ",
-    "ছবি আঁকা",
-  ],
-  mr: [
-    "बाल्कनीत बागकाम",
-    "क्रोशे",
-    "लोकरीचे विणकाम",
-    "शिवणकाम",
-    "मातीची भांडी",
-    "चित्रकला",
-  ],
-  gu: ["બાલ્કનીમાં બાગકામ", "ક્રોશે", "ઊનનું ગૂંથણ", "સીવણ", "માટીકામ", "ચિત્રકામ"],
+  te: ["తోటపని", "క్రోషే", "అల్లిక", "కుట్టుపని", "కుండల తయారీ", "చిత్రలేఖనం"],
+  bn: ["বাগান করা", "কুরুশের কাজ", "উল বোনা", "সেলাই", "মাটির কাজ", "ছবি আঁকা"],
+  mr: ["बागकाम", "क्रोशे", "लोकरीचे विणकाम", "शिवणकाम", "मातीची भांडी", "चित्रकला"],
+  gu: ["બાગકામ", "ક્રોશે", "ઊનનું ગૂંથણ", "સીવણ", "માટીકામ", "ચિત્રકામ"],
   ml: [
-    "ബാൽക്കണി തോട്ടം",
+    "തോട്ടപ്പണി",
     "ക്രോഷെ",
     "കമ്പിളി നെയ്ത്ത്",
     "തയ്യൽ",
     "മൺപാത്ര നിർമാണം",
     "ചിത്രരചന",
   ],
-  pa: [
-    "ਬਾਲਕੋਨੀ ਵਿੱਚ ਬਾਗਬਾਨੀ",
-    "ਕਰੋਸ਼ੀਆ",
-    "ਉੱਨ ਬੁਣਨਾ",
-    "ਸਿਲਾਈ",
-    "ਮਿੱਟੀ ਦੇ ਭਾਂਡੇ",
-    "ਚਿੱਤਰਕਾਰੀ",
-  ],
-  or: ["ବାଲକୋନି ବଗିଚା", "କ୍ରୋଶେ", "ଉଲ ବୁଣା", "ସିଲେଇ", "ମାଟି ପାତ୍ର", "ଚିତ୍ରକଳା"],
+  pa: ["ਬਾਗਬਾਨੀ", "ਕਰੋਸ਼ੀਆ", "ਉੱਨ ਬੁਣਨਾ", "ਸਿਲਾਈ", "ਮਿੱਟੀ ਦੇ ਭਾਂਡੇ", "ਚਿੱਤਰਕਾਰੀ"],
+  or: ["ବଗିଚା କାମ", "କ୍ରୋଶେ", "ଉଲ ବୁଣା", "ସିଲେଇ", "ମାଟି ପାତ୍ର", "ଚିତ୍ରକଳା"],
 };
 const icons = [Sprout, Shell, Spool, Shirt, Amphora, Palette];
 export function PassionRail({
@@ -125,26 +97,31 @@ export function PassionRail({
     });
   }
   return (
-    <section aria-labelledby="craftList">
-      <div className="railNav">
-        <button
-          disabled={pos.first}
-          aria-label={"← " + (topics[pos.index - 1] || label)}
-          onClick={() => move(-1)}
-        >
-          <ArrowLeft />
-        </button>
-        <span>
-          {pos.index + 1}
-          {pos.end > pos.index + 1 ? "–" + pos.end : ""} / {topics.length}
-        </span>
-        <button
-          disabled={pos.last}
-          aria-label={"→ " + (topics[pos.end] || label)}
-          onClick={() => move(1)}
-        >
-          <ArrowRight />
-        </button>
+    <div role="region" aria-labelledby="craftList">
+      <div className="row spread">
+        <h2 id="craftList" tabIndex={-1}>
+          {labels(lang).explore}
+        </h2>
+        <div className="railNav">
+          <button
+            disabled={pos.first}
+            aria-label={"← " + (topics[pos.index - 1] || label)}
+            onClick={() => move(-1)}
+          >
+            <ArrowLeft />
+          </button>
+          <span>
+            {pos.index + 1}
+            {pos.end > pos.index + 1 ? "–" + pos.end : ""} / {topics.length}
+          </span>
+          <button
+            disabled={pos.last}
+            aria-label={"→ " + (topics[pos.end] || label)}
+            onClick={() => move(1)}
+          >
+            <ArrowRight />
+          </button>
+        </div>
       </div>
       <div
         className="passionRail"
@@ -184,6 +161,6 @@ export function PassionRail({
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }

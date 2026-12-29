@@ -130,7 +130,7 @@ Simple commands run directly. Ambiguous instructions use Prism and Sarvam 105B w
 
 ### Guest and Google accounts
 
-Guest access opens immediately. Sign in opens a choice between Google and continuing as a guest. Each Google account has separate lessons, orders and listings. Signing out restores this browser’s guest progress. Guest data is never automatically attached to a Google account.
+Guest access opens immediately. Sign in opens a choice between Google and continuing as a guest. Each Google account has separate lessons, orders and listings. Sign-out starts a fresh guest session. The active course, completed steps, current instruction, saved resources, supplies and cart follow the Google account. Guest data is never automatically attached to a Google account.
 
 The hosted Worker uses Google Identity Services and verifies the signed ID token with jose, a single-use challenge and Google's public keys. It stores a hashed account identifier and a seven-day session in D1. It does not store the Google credential, email or name. The standalone Python version is guest-only.
 

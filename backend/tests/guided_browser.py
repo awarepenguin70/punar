@@ -68,6 +68,8 @@ with sync_playwright() as pw:
     expect(p.locator(".instruction")).to_contain_text("five equal stitches")
     reply("stop")
     start.wait_for()
+    p.wait_for_function("async()=> (await (await fetch('/api/state')).json()).part===1")
+    p.evaluate("localStorage.removeItem('punar-part')")
     p.reload()
     expect(p.locator("html")).to_have_attribute("data-size", "1")
     expect(p.locator(".instruction")).to_contain_text("five equal stitches")

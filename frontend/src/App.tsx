@@ -90,6 +90,7 @@ export type State = Account & {
   lang: Lang;
   profile: string;
   plan: Plan | null;
+  part?: number;
   hobby: Hobby | null;
   choices: Choices | null;
   items: string[];
@@ -177,22 +178,8 @@ export function App({
   const presetIndex = profile
     ? -1
     : cards.findIndex((c) => c.plan.project === plan?.project);
-  const bookmark = JSON.stringify([
-    presetIndex < 0 ? plan?.project : presetIndex,
-    next,
-  ]);
-  const [part, setPart] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("punar-part") || "null");
-      return saved?.key === bookmark && Number.isInteger(saved.part)
-        ? saved.part
-        : 0;
-    } catch {
-      return 0;
-    }
-  });
   const parts = tasks(step);
-  const section = Math.max(0, Math.min(part, parts.length - 1));
+  const section = Math.max(0, Math.min(s.part ?? 0, parts.length - 1));
   const instruction = parts[section] || step?.instruction || "";
   const lessonText = (i: number, j = 0, concise = true) => {
     const x = plan?.steps[i];
@@ -207,16 +194,8 @@ export function App({
       .filter(Boolean)
       .join(". ");
   };
-  function savePart(n: number) {
-    setPart(n);
-    try {
-      if (n)
-        localStorage.setItem(
-          "punar-part",
-          JSON.stringify({ key: bookmark, part: n }),
-        );
-      else localStorage.removeItem("punar-part");
-    } catch {}
+  function savePart(part: number) {
+    update({ part, page: 1 });
   }
   const lastDone = plan?.steps[done.at(-1) ?? -1];
   const ownedNames =
@@ -333,7 +312,7 @@ export function App({
         patch.lang === undefined &&
         patch.plan.project !== plan?.project)
     )
-      savePart(0);
+      data.part = patch.part ?? 0;
     set(data);
     queue.current = queue.current.then(async () => {
       try {
@@ -1621,7 +1600,6 @@ export function App({
       ) {
         const prev = Math.max(0, section - 1);
         savePart(prev);
-        if (page !== 1) go(1);
         return (lastReply.current =
           lessonText(next, prev) + " " + nextQuestion("finish"));
       }
@@ -1722,7 +1700,6 @@ export function App({
           lessonText(next, section) + " " + nextQuestion("finish"));
       }
       if (finished && plan && next >= 0 && section + 1 < parts.length) {
-        if (page !== 1) go(1);
         savePart(section + 1);
         window.scrollTo(0, 0);
         return (lastReply.current = [
@@ -3026,8 +3003,8 @@ export function App({
                   run(async () => {
                     await queue.current;
                     await request("/api/state", undefined, "DELETE");
-                    savePart(0);
                     try {
+                      localStorage.removeItem("punar-part");
                       localStorage.removeItem("punar-access");
                     } catch {}
                     location.reload();

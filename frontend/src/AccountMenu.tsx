@@ -110,10 +110,10 @@ export function AccountMenu({
   }
   const message =
     lang === "hi"
-      ? "अतिथि की प्रगति इसी ब्राउज़र में रहती है। Google से जुड़ने पर आपकी अलग प्रगति खुलेगी।"
+      ? "Google पर आपका पाठ और कार्ट अलग से सहेजे जाते हैं। साइन आउट के बाद अतिथि फिर से शुरुआत करेंगे।"
       : lang === "kn"
-        ? "ಅತಿಥಿಯ ಪ್ರಗತಿ ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ. Google ಖಾತೆಯ ಪ್ರಗತಿ ಪ್ರತ್ಯೇಕವಾಗಿರುತ್ತದೆ."
-        : "Guest progress stays with this browser. Your Google account has separate progress.";
+        ? "Google ಖಾತೆಯಲ್ಲಿ ಪಾಠ ಮತ್ತು ಕಾರ್ಟ್ ಪ್ರತ್ಯೇಕವಾಗಿ ಉಳಿಯುತ್ತವೆ. ಸೈನ್ ಔಟ್ ಮಾಡಿದಾಗ ಹೊಸ ಅತಿಥಿ ಅವಧಿ ಆರಂಭವಾಗುತ್ತದೆ."
+        : "Google saves your lesson and cart separately. Signing out starts a new guest session without previous guest progress.";
   const unavailable =
     lang === "hi"
       ? "Google साइन इन अभी उपलब्ध नहीं है।"

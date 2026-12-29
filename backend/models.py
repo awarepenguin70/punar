@@ -132,6 +132,7 @@ class State(Model):
     choices: Choices | None = None
     hobby: Hobby | None = None
     plan: Plan | None = None
+    part: int = Field(default=0, ge=0, le=499)
     done: list[Annotated[int, Field(ge=0, le=6)]] = Field(
         default_factory=list, max_length=7
     )

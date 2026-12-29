@@ -53,7 +53,14 @@ export async function login(req, env, path, guest, active, b) {
         "DELETE FROM google_sessions WHERE id=?",
         active.id,
       ).run();
-    return ok({}, { "Set-Cookie": "__Host-account=" + attrs + "0" });
+    const response = ok({}, { "Set-Cookie": "__Host-account=" + attrs + "0" });
+    // Never reopen a previous visitor's lessons on a shared device.
+    if (active)
+      response.headers.append(
+        "Set-Cookie",
+        "__Host-punar=" + nextID() + nextID() + attrs + "31536000",
+      );
+    return response;
   }
   check(client && !active, 403);
   if (path === "/api/account/challenge") {

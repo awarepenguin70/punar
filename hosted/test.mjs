@@ -340,8 +340,33 @@ cookie = signed;
 assert.equal((await (await test("account")).json()).signedIn, true);
 assert.equal((await (await test("state")).json()).lang, "en");
 cookie = signed;
-await test("state", "PUT", { lang: "hi" });
-await test("account/logout", "POST", {});
+const lesson = {
+  ...state,
+  lang: "hi",
+  plan,
+  done: [0],
+  part: 1,
+  items: ["own"],
+  cart: { thread: 2 },
+  saved: [{ title: "Petal", query: "rangoli", video: "abcdefghijk" }],
+};
+await test("state", "PUT", lesson);
+const logout = await test("account/logout", "POST", {});
+const fresh = logout.headers
+  .getSetCookie()
+  .find((c) => c.startsWith("__Host-punar="))
+  .split(";")[0];
+assert.notEqual(guestCookie, fresh);
+cookie = fresh;
+const blank = await (await test("state")).json();
+assert.equal(blank.plan, null);
+assert.equal(blank.lang, "en");
+assert.deepEqual(blank.cart, {});
+assert.deepEqual(blank.done, []);
+assert.deepEqual(blank.saved, []);
+assert.equal(blank.part, 0);
+await test("state", "PUT", { cart: { cloth: 1 } });
+
 cookie = signed;
 assert.equal((await (await test("state")).json()).lang, "kn");
 await test("account/google", "POST", proof, 401);
@@ -350,7 +375,7 @@ await test("state");
 const another = cookie;
 await test("account/google", "POST", await credential());
 cookie = another + "; " + cookie;
-assert.equal((await (await test("state")).json()).lang, "hi");
+assert.deepEqual(await (await test("state")).json(), lesson);
 console.log(
   "Guest isolation, Google claims, saved progress, replay and logout passed",
 );

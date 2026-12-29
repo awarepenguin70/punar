@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
@@ -20,7 +21,7 @@ with sync_playwright() as pw:
         p.locator("header select").select_option(lang)
         p.locator("[data-session]").click()
 
-        def say(intent):
+        def say(intent, p=p, pack=pack):
             p.wait_for_function("()=>typeof window.answer==='function'")
             text = next(k for k, v in pack["phrases"].items() if v == intent)
             p.evaluate("text=>window.answer(text)", text)
@@ -28,8 +29,11 @@ with sync_playwright() as pw:
         say("I want to learn embroidery")
         expect(p.locator("h1")).to_contain_text(pack["catalog"][0][2])
         say("yes")
-        expect(p.locator(".voiceCue")).to_contain_text("277")
+        cloth, needle, thread, *_ = pack["catalog"][0][3].split(",")
+        expect(p.locator(".voiceCue")).to_contain_text(f"{cloth}, {needle}, {thread}")
         say("I already have a needle")
+        expect(p.locator(".voiceCue")).to_contain_text(f"{cloth}, {thread}")
+        say("how much will it cost")
         expect(p.locator(".voiceCue")).to_contain_text("228")
         say("yes")
         expect(p.locator(".cartButton")).to_contain_text("(2)")

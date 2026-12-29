@@ -1277,3 +1277,104 @@ mark {
     font-size: 16px;
   }
 }
+.story {
+  max-width: 920px;
+}
+.story article {
+  padding: 0;
+  overflow: clip;
+  box-shadow: 0 12px 40px hsl(165 61% 19% / 0.08);
+}
+.storyHero,
+.storyStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+.storyHero {
+  background: var(--mint);
+  padding: clamp(20px, 5vw, 48px);
+  gap: 16px;
+}
+.storyHero h1 {
+  font:
+    600 clamp(2rem, 6vw, 3.5rem)/1.22 Georgia,
+    serif;
+  margin: 0 0 12px;
+}
+.storyHero svg {
+  width: 100%;
+  max-height: 220px;
+}
+.storyTag,
+.storyLetter strong {
+  color: var(--clay);
+  font:
+    italic 1.2em/1.45 Georgia,
+    serif;
+}
+.storyAudio {
+  margin: 24px clamp(18px, 5vw, 52px) 0;
+}
+.storyAudio audio {
+  max-width: 100%;
+}
+.storyLetter,
+.storyEnd {
+  padding: 24px clamp(18px, 5vw, 52px);
+}
+.storyLead {
+  margin: 0 0 16px;
+}
+.storyStats {
+  align-items: stretch;
+  gap: 14px;
+  margin: 4px clamp(14px, 4vw, 36px);
+}
+.storyStats p {
+  margin: 0;
+  border-radius: 20px;
+  padding: 22px;
+  background: var(--mint);
+}
+.storyStats b {
+  display: block;
+  color: var(--green);
+  font:
+    bold 2.5em/1.3 Georgia,
+    serif;
+  margin-bottom: 8px;
+}
+.storyStats p + p {
+  background: #fbeee2;
+}
+.storyStats p + p b,
+.storyEnd svg {
+  color: var(--clay);
+}
+.storyEnd svg {
+  display: block;
+  margin: auto;
+}
+.storyEnd p:last-child {
+  font:
+    1.17em/1.55 Georgia,
+    serif;
+  color: var(--green);
+}
+@media (max-width: 650px) {
+  .storyHero,
+  .storyStats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .storyHero {
+    text-align: center;
+  }
+  .storyHero svg {
+    grid-row: 1;
+    max-height: 124px;
+  }
+  .storyLead {
+    font-size: 1.09em;
+  }
+}

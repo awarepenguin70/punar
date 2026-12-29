@@ -143,6 +143,7 @@ export async function converse(
         );
       };
     };
+    let lastRequest = "";
     const processTurn = async () => {
       const words = pending.trim();
       pending = "";
@@ -158,7 +159,17 @@ export async function converse(
       caption("");
       try {
         const answer = await current().respond(words, active);
-        if (!active.aborted && !ended) speak(answer);
+        if (!active.aborted && !ended) {
+          const request = words.toLowerCase().replace(/[?.,!।]+$/, "");
+          const duplicate =
+            request.length >= 12 &&
+            request === lastRequest &&
+            answer === spoken &&
+            performance.now() - lastPlayback < 4500 &&
+            !/repeat|again|दोबारा|फिर से|ಮತ್ತೆ|மீண்டும்/i.test(request);
+          lastRequest = request;
+          speak(duplicate ? "" : answer);
+        }
       } catch {
         if (!active.aborted) finish("voiceFailed");
       }
@@ -219,7 +230,7 @@ export async function converse(
             else settle = window.setTimeout(processTurn, 170);
             return;
           }
-          pending = (pending + " " + text).trim();
+          if (pending !== text) pending = (pending + " " + text).trim();
           caption(pending);
           clearTimeout(settle);
           const incomplete =

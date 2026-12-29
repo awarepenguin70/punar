@@ -99,3 +99,17 @@ export const purpose: Record<Lang, Story> = {
     "తర్వాత అమ్మలతో పాఠాలు మెరుగుపరచి నమ్మకమైన విక్రేతలతో సురక్షిత కొనుగోలు పరీక్షించాలి.",
   ],
 };
+
+export const narrator: Record<Lang, string> = {
+  en: "shubh_en_narration_gentle",
+  hi: "rahul_hi_conversational",
+  kn: "prajwal_kn_narration",
+  ta: "gokul_ta_narration",
+  bn: "arnab_bn_conversation",
+  gu: "bhavik_gu_conversation",
+  ml: "midhun_ml_companion",
+  mr: "soham_mr_narration",
+  or: "debasish_or_narration",
+  pa: "anand_pa_conversation",
+  te: "tarun_te_narration",
+};

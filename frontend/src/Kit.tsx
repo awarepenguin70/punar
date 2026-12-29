@@ -16,6 +16,44 @@ export function required(plan: Plan, index: number) {
     ? valid!
     : plan.supplies.map((_, i) => i);
 }
+export function materialList(
+  plan: Plan,
+  index: number,
+  items: string[],
+  cart: Cart,
+  t: Record<string, string>,
+) {
+  const ids = required(plan, index);
+  const missing = ids.filter(
+    (i) => !plan.supplies[i].optional && items[i] === "need",
+  );
+  const extra: Cart = {};
+  const names: string[] = [],
+    outside: string[] = [],
+    basket: string[] = [];
+  for (const i of missing) {
+    const { name, quantity } = plan.supplies[i];
+    const id = findItem(name)?.id;
+    const label =
+      quantity && quantity !== "1" ? name + " (" + quantity + ")" : name;
+    if (!id) outside.push(label);
+    else if (cart[id]) basket.push(name);
+    else {
+      names.push(label);
+      extra[id] = 1;
+    }
+  }
+  const words = [
+    names.length && t.need + " — " + names.join(", "),
+    outside.length && t.need + " — " + outside.join(", ") + ". " + t.noStock,
+    basket.length && t.inCart + " — " + basket.join(", "),
+    !missing.length &&
+      ((!plan.supplies.length && plan.steps[index]?.needs) || t.ready),
+  ]
+    .filter(Boolean)
+    .join(". ");
+  return { missing, words, extra };
+}
 export function Kit({
   plan,
   index,
@@ -43,20 +81,7 @@ export function Kit({
     index < 0 ? plan.supplies.map((_, i) => i) : required(plan, index);
   if (!ids.length) return null;
   const essential = ids.filter((i) => !plan.supplies[i].optional);
-  const missing = essential.filter((i) => items[i] === "need");
-  const words = missing
-    .filter((i) => !cart[findItem(plan.supplies[i].name)?.id ?? ""])
-    .map((i) => {
-      const x = plan.supplies[i];
-      const p = findItem(x.name);
-      return x.name + " " + (p ? rupee(prices[p.id]) : t.noStock);
-    })
-    .join(", ");
-  const extra: Cart = {};
-  for (const i of missing) {
-    const p = findItem(plan.supplies[i].name);
-    if (p && !cart[p.id]) extra[p.id] = 1;
-  }
+  const { missing, words, extra } = materialList(plan, index, items, cart, t);
   const add = sum(extra, prices);
   return (
     <section className="kit">
@@ -68,19 +93,7 @@ export function Kit({
         </b>
       </div>
       <p>
-        {!missing.length ? t.ready : words ? t.thanks : t.inBasket}{" "}
-        {read(
-          !missing.length
-            ? t.ready
-            : !words
-              ? t.inBasket
-              : [
-                  t.demo,
-                  words,
-                  t.quoted + " " + rupee(add),
-                  t.afterAdd + " " + rupee(sum({ ...cart, ...extra }, prices)),
-                ].join(". "),
-        )}
+        {words} {read(words)}
       </p>
       <small className="demoLabel">{t.demo}</small>
       {add > 0 && (

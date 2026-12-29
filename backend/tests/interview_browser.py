@@ -1,6 +1,7 @@
 """Exercise delayed speaker echo and goal delegation without provider calls."""
 
 import os
+
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
@@ -51,9 +52,24 @@ with sync_playwright() as pw:
                     "reply": "Start here.",
                     "business": "Sample",
                     "packaging": "Paper",
-                    "supplies": [],
+                    "supplies": [
+                        {
+                            "name": n,
+                            "quantity": "1",
+                            "purpose": "Practice",
+                            "optional": False,
+                        }
+                        for n in ["Cloth", "Needle", "Thread", "Ribbon"]
+                    ],
                     "steps": [
-                        dict(title=x, instruction=x, minutes=5, needs="Thread", query=x)
+                        {
+                            "title": x,
+                            "instruction": x,
+                            "minutes": 5,
+                            "supply_ids": [0, 1, 2, 3],
+                            "needs": "Thread",
+                            "query": x,
+                        }
                         for x in ["Thread the needle", "Make a stitch", "Tie a knot"]
                     ],
                 }
@@ -104,6 +120,22 @@ with sync_playwright() as pw:
     page.locator(".guidedLesson").wait_for()
     assert [x["task"] for x in calls] == ["welcome", "plan"]
     assert "running stitch" in calls[-1]["question"]
+    materials = say(8, "What materials do I need to buy?")
+    assert (
+        "Cloth, Needle, Thread" in materials
+        and "Ribbon" in materials
+        and "₹" not in materials
+    )
+    say(9, materials, False)
+    assert "Cloth, Thread" in say(10, "I already have a needle.")
+    assert "Already own" in say(11, "I already have ribbon.")
+    remaining = say(12, "What else do I need?")
+    assert (
+        "Needle" not in remaining and "Ribbon" not in remaining and "₹" not in remaining
+    )
+    say(13, "What else do I need?", False)
+    assert say(14, "Repeat.") == remaining
+    assert "Thread the needle" in say(15, "Resume my lesson.")
     fail_plan = True
     for passion, goal in [
         ("rangoli", "floor"),

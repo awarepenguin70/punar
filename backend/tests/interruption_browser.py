@@ -18,7 +18,9 @@ with wave.open(audio, "wb") as wav:
         )
     )
 
-answers = iter(["Teach me embroidery", "yes", "yes", "I already have a needle", "stop"])
+answers = iter(
+    ["Teach me embroidery", "yes", "yes", "yes", "I already have a needle", "stop"]
+)
 
 
 def respond(route):
@@ -62,18 +64,18 @@ with sync_playwright() as pw:
     p.goto(os.getenv("PUNAR_TEST_URL", "http://127.0.0.1:8173"))
     p.locator("[data-session][aria-pressed=false]").click()
     talking = p.locator("[data-phase=talking]")
-    for i in range(5):
+    for i in range(6):
         talking.wait_for()
         if i == 0:
             p.wait_for_function("()=>window.playing?.()")
             p.evaluate("tone(200)")
             p.wait_for_timeout(850)
             assert talking.is_visible()
-        if i == 3:
-            expect(p.locator(".cartButton")).to_contain_text("(3)")
         if i == 4:
+            expect(p.locator(".cartButton")).to_contain_text("(3)")
+        if i == 5:
             expect(p.locator(".cartButton")).to_contain_text("(2)")
-            expect(p.locator(".status")).to_contain_text("₹228")
+            expect(p.locator(".status")).to_contain_text("In cart")
         p.evaluate("tone(347,0.017)")
         p.locator("[data-phase=listening]").wait_for(timeout=800)
         p.locator("[data-phase=listening]").wait_for(state="detached")

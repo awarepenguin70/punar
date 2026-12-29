@@ -21,6 +21,18 @@ export const unsafe = (q: string) =>
   );
 const opens =
   /\b(open|show|view|see|take me|go to)\b|खोल|दिखा|ತೋರಿಸ|ತೆರೆ|காட்டு|திற/i;
+export const asksPrice =
+  /how much|\b(cost|price|total|prices)\b|कितना खर्च|कीमत|ಎಷ್ಟು ಖರ್ಚು|எவ்வளவு/i;
+export function asksMaterials(q: string) {
+  return (
+    !asksPrice.test(q) &&
+    !/\b(in|inside) (my |the )?(cart|basket)\b/i.test(q) &&
+    !/\b(remove|delete|pay|checkout|video)\b/i.test(q) &&
+    /(?:\b(what|which|list|tell me|read|show me)\b.*\b(materials?|supplies|items|tools|things|buy|purchase|gather|shopping list|missing|need to get|should i get)\b|\bwhat (else |all )?(do i|would i|will i|do we|will we|i) (still )?need(?! to (?!start|begin|buy|get|bring))\b|\bwhat.s (still )?(left|missing)\b|^(anything else|what else|materials?|supplies|shopping list)[?!. ]*$)|क्या (क्या )?(चाहिए|लेना|खरीद)|क्या सामान|ಏನು ಬೇಕು|என்ன தேவை/i.test(
+      q,
+    )
+  );
+}
 export function quick(raw: string): Action[] {
   const q = raw
     .normalize("NFC")
@@ -49,6 +61,13 @@ export function quick(raw: string): Action[] {
   const one = (action: string) => [{ action }];
   if (/\b(1[1-9]|[2-9]\d|\d{3,})\b/.test(q) && command(q) === "add")
     return one("unknown");
+  if (
+    /\b(what|which|list|read)\b.*\b(in|inside) (my |the )?(cart|basket)\b/.test(
+      q,
+    )
+  )
+    return one("cart");
+  if (asksMaterials(q)) return one("supplies");
   if (unsafe(q)) return one("unknown");
   if (/\b(undo)\b|पूर्ववत|ರದ್ದುಮಾಡಿ|செயல்தவிர்/.test(q)) return one("undo");
   if (/\b(close|dismiss|exit|cancel)\b|बंद|ಮುಚ್ಚ|மூடு/.test(q))
@@ -62,11 +81,7 @@ export function quick(raw: string): Action[] {
     return one("complete");
   if (/read.*(step|lesson|instruction)|सुनाओ|पढ़ो|ಓದಿ|படி/.test(q))
     return one("read");
-  if (
-    /how much|what.s the price|what will it cost|कितना खर्च|कीमत|ಎಷ್ಟು ಖರ್ಚು|எவ்வளவு/.test(
-      q,
-    )
-  )
+  if (asksPrice.test(q))
     return one(/cart|कार्ट|ಕಾರ್ಟ್|கூடை/.test(q) ? "cart" : "supplies");
   const op = command(q);
   const matches = products.filter((p) => p.match(q));

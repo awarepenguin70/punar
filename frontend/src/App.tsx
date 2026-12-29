@@ -1,5 +1,5 @@
 import { starter } from "./starters";
-import { purpose } from "./purpose";
+import { purpose, narrator } from "./purpose";
 import { dictate } from "./speechStream";
 import { journey, savedLearner } from "./journey";
 import { useInterview } from "./useInterview";
@@ -30,7 +30,14 @@ import {
   languageRequest,
 } from "./guidance";
 import { useConversation } from "./conversation";
-import { quick, destination, destinations, hobbies } from "./commands";
+import {
+  asksPrice,
+  asksMaterials,
+  quick,
+  destination,
+  destinations,
+  hobbies,
+} from "./commands";
 import { products } from "./Products";
 import { CartPage } from "./Cart";
 import { ShoppingCart } from "lucide-react";
@@ -44,7 +51,7 @@ import {
   type Cart,
   type Store,
 } from "./Products";
-import { Kit, required } from "./Kit";
+import { materialList, Kit, required } from "./Kit";
 import { Market } from "./Market";
 import { capture, intent, EngineClass } from "./voice";
 import { useState, useEffect, useRef } from "react";
@@ -156,10 +163,14 @@ export function App({
       localStorage.setItem("punar-access", JSON.stringify(options));
     } catch {}
   }
+  const [storyOpen, openStory] = useState(location.hash === "#purpose");
   useEffect(() => {
     document.documentElement.dataset.size = String(access.size);
-    if (player.current) player.current.playbackRate = access.speed;
-  }, [access, audio]);
+    if (player.current)
+      player.current.playbackRate = storyOpen
+        ? Math.min(0.9, access.speed)
+        : access.speed;
+  }, [access, audio, storyOpen]);
   const profile = savedLearner(s.profile);
   const presetIndex = profile
     ? -1
@@ -387,7 +398,17 @@ export function App({
       }
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = lang + "-IN";
-      utter.rate = 0.88 * access.speed;
+      utter.rate =
+        0.88 * (storyOpen ? Math.min(0.9, access.speed) : access.speed);
+      if (storyOpen)
+        utter.voice =
+          window.speechSynthesis
+            .getVoices()
+            .find(
+              (v) =>
+                v.lang.startsWith(lang + "-") &&
+                /\b(male|rishi|daniel|david|alex|ravi)\b/i.test(v.name),
+            ) ?? null;
       utter.onend = () => speakingNow(false);
       utter.onerror = () => {
         speakingNow(false);
@@ -414,11 +435,11 @@ export function App({
       startTime.current = 0;
     }
   }
-  const read = (text: string) => (
+  const read = (text: string, voiceId?: string) => (
     <button
       className="light"
       disabled={locked}
-      onClick={() => run(() => listen(text))}
+      onClick={() => run(() => listen(text, voiceId))}
     >
       <Volume2 />
       {t.listen}
@@ -522,71 +543,16 @@ export function App({
       cart: p && value !== "need" ? changed(s.cart, p.id, 0) : s.cart,
     });
   }
-  function voiceCart() {
-    const action = command(localCommand(input, lang));
-    if (!action) return false;
-    const p = findItem(localCommand(input, lang));
-    const ids = plan
-      ? page === 4
-        ? plan.supplies.map((_, i) => i)
-        : required(plan, Math.max(0, plan.steps.indexOf(current!)))
-      : [];
-    let cart = { ...s.cart };
-    const i =
-      plan?.supplies.findIndex((x) => findItem(x.name)?.id === p?.id) ?? -1;
-    if (action === "cart") {
-      go(6);
-    } else if (action === "all" && plan) {
-      for (const n of ids) {
-        const item = plan.supplies[n],
-          product = findItem(item.name);
-        if (
-          product &&
-          !item.optional &&
-          items[n] === "need" &&
-          !cart[product.id]
-        )
-          cart[product.id] = 1;
-      }
-    } else if (p && action === "remove") {
-      cart = changed(cart, p.id, 0);
-    } else if (p && action === "own" && i >= 0) {
-      cart = changed(cart, p.id, 0);
-    } else if (p && action === "add" && i >= 0 && items[i] === "need") {
-      const n = Number(
-        input.match(/\b([1-9]|10)\b/)?.[1] ||
-          (/two|दो|ಎರಡು|இரண்டு/i.test(input) ? 2 : 1),
-      );
-      cart = changed(cart, p.id, (cart[p.id] || 0) + n);
-    } else {
-      explain(t.voiceCart);
-      run(() => listen(t.voiceCart));
-      return true;
-    }
-    if (action !== "cart") {
-      clear();
-      bump((v) => v + 1);
-      update({
-        cart,
-        items:
-          action === "own" ? items.map((v, j) => (j === i ? "own" : v)) : items,
-      });
-    }
-    const text =
-      t.cart +
-      " · " +
-      count(cart) +
-      " · " +
-      t.total +
-      " " +
-      rupee(sum(cart, store.prices));
-    explain(text);
-    run(() => listen(text));
-    return true;
-  }
   function submit() {
     if (mode === "intro") {
-      if (voiceCart()) return;
+      const words = localCommand(input, lang);
+      if (
+        command(words) ||
+        (plan && (asksMaterials(words) || asksPrice.test(words)))
+      ) {
+        run(() => navigate(input));
+        return;
+      }
       if (
         live &&
         personalized &&
@@ -623,10 +589,7 @@ export function App({
             listen(
               cmd === "resume"
                 ? step!.instruction
-                : plan.supplies
-                    .filter((_, i) => items[i] === "need")
-                    .map((x) => x.name)
-                    .join(", ") || t.ready,
+                : materialList(plan, Math.max(0, next), items, s.cart, t).words,
             ),
           );
           return;
@@ -766,7 +729,9 @@ export function App({
       turn?.forced === "confirm"
         ? pendingCart.current
         : turn?.forced
-          ? ([{ action: turn.forced }] as ReturnType<typeof quick>)
+          ? ([
+              { action: turn.forced === "offer" ? "all" : turn.forced },
+            ] as ReturnType<typeof quick>)
           : quick(localCommand(text, lang));
     if (!actions.length && live) {
       try {
@@ -967,13 +932,12 @@ export function App({
         continue;
       }
       if (action === "all" && plan) {
-        const ids = required(plan, Math.max(0, next));
-        for (const j of ids) {
-          const supply = plan.supplies[j],
-            id = findItem(supply.name)?.id;
-          if (id && !supply.optional && owned[j] === "need" && !cart[id])
-            cart[id] = 1;
+        const { extra } = materialList(plan, Math.max(0, next), owned, cart, t);
+        if (!Object.keys(extra).length) {
+          target = 4;
+          continue;
         }
+        Object.assign(cart, extra);
         changedCart = true;
         continue;
       }
@@ -1006,7 +970,7 @@ export function App({
     }
     if (
       turn &&
-      !turn.forced &&
+      (!turn.forced || turn.forced === "offer") &&
       sum(cart, store.prices) > sum(s.cart, store.prices)
     ) {
       pendingCart.current = actions;
@@ -1026,7 +990,7 @@ export function App({
       );
       return;
     }
-    if (changedCart || target === 6) {
+    if ((changedCart || target === 6) && firstAction !== "own") {
       const lines = products
         .filter((p) => cart[p.id])
         .map((p) => p.name(lang) + " × " + cart[p.id]);
@@ -1054,55 +1018,45 @@ export function App({
     transcript(text);
     window.scrollTo(0, 0);
     let prompt = "";
-    if (turn && plan) {
+    if (plan && (turn || firstAction === "supplies" || firstAction === "own")) {
       const index = plan.steps.findIndex((_, i) => !completed.includes(i));
-      if (target === 6) {
+      if (target === 6 && firstAction !== "own") {
         message +=
           ". " + (store.mode === "local" ? t.localCheckout : t.testMode);
         prompt = "lesson";
       } else if (changedCart && firstAction !== "own") prompt = "cart";
       else if (index < 0 && target === 1) prompt = "earn";
       else if (target === 4 || firstAction === "own") {
-        const ids = required(plan, Math.max(0, index));
-        const needed = ids.filter((j) => {
-          const id = findItem(plan.supplies[j].name)?.id;
-          return (
-            !plan.supplies[j].optional && owned[j] === "need" && id && !cart[id]
-          );
-        });
-        const extra: Cart = {};
-        needed.forEach((j) => {
-          const p = findItem(plan.supplies[j].name)!;
-          extra[p.id] = 1;
-        });
-        const unresolved = ids.filter(
-          (j) => !plan.supplies[j].optional && owned[j] === "need",
+        const { words, extra } = materialList(
+          plan,
+          Math.max(0, index),
+          owned,
+          cart,
+          t,
         );
-        const unavailable = unresolved
-          .filter((j) => !findItem(plan.supplies[j].name))
-          .map((j) => plan.supplies[j].name + " " + t.noStock);
+        const canAdd = Object.keys(extra).length > 0;
+        const firstList =
+          page !== 4 && firstAction === "supplies" && canAdd && !turn?.forced;
+        const quote = canAdd && asksPrice.test(localCommand(text, lang));
         message = [
-          firstAction === "own" ? message : "",
-          ...unavailable,
-          ...(needed.length
-            ? [
-                t.demo,
-                ...(count(cart)
-                  ? [t.quoted + " " + rupee(sum(extra, store.prices))]
-                  : []),
-                t.afterAdd +
-                  " " +
-                  rupee(sum({ ...cart, ...extra }, store.prices)),
-              ]
-            : unresolved.length === 0
-              ? [t.ready]
-              : unresolved.length > unavailable.length
-                ? [t.inBasket]
-                : []),
+          firstAction === "own" && message,
+          words,
+          firstList &&
+            !quote &&
+            lang === "en" &&
+            "Tell me what you already have, or say ‘continue’.",
+          quote && t.demo,
+          quote && t.quoted + " " + rupee(sum(extra, store.prices)),
         ]
           .filter(Boolean)
           .join(". ");
-        prompt = needed.length ? "all" : "lesson";
+        prompt = quote
+          ? "all"
+          : canAdd && turn?.forced === "supplies"
+            ? "offer"
+            : lang === "en" && canAdd && firstAction === "supplies"
+              ? "materials"
+              : "lesson";
       } else if (target === 1 || firstAction === "read") {
         if (completed.length !== done.length && index >= 0)
           message = t.done + ". " + lessonText(index);
@@ -1228,11 +1182,12 @@ export function App({
   }
   const nextQuestion = (name: string) => {
     proposed.current = name;
-    if (hobbies.includes(name)) return "";
+    if (hobbies.includes(name) || name === "materials") return "";
     return (
       (
         {
           supplies: t.askKit,
+          offer: t.askAdd,
           all: t.askAdd,
           cart: t.askCart,
           lesson: t.askLesson,
@@ -1250,7 +1205,7 @@ export function App({
         ? "lesson"
         : ""
       : page === 4
-        ? "supplies"
+        ? "lesson"
         : page === 1 && plan
           ? next < 0
             ? "earn"
@@ -1271,8 +1226,8 @@ export function App({
         : t.emptyCart;
     if (page === 2) return practice ? t.group : t.coachMarket;
     if (page === 3) return t.coachPrice;
-    if (page === 4)
-      return t.kit + ". " + (presetIndex === 0 ? t.coachKit : t.thanks);
+    if (page === 4 && plan)
+      return materialList(plan, Math.max(0, next), items, s.cart, t).words;
     if (page === 5) return current?.title + ". " + t.askEarn;
     if (plan && next < 0) return t.done + ". " + t.askEarn;
     if (page === 1 && plan) return instruction + " " + t.coachDone;
@@ -1288,7 +1243,8 @@ export function App({
     if (proposed.current === "suggestion") return "suggestion";
     if (page === 0) return interviewing ? "suggestion" : plan ? "lesson" : "";
     if (proposed.current === "cart") return "cart";
-    if (proposed.current === "all") return "all";
+    if (proposed.current === "all" || proposed.current === "offer")
+      return "all";
     if (page === 4 || proposed.current === "supplies") return "supplies";
     if (proposed.current === "finish") return "finish";
     return "lesson";
@@ -1302,8 +1258,8 @@ export function App({
       : screenHint() +
         (page === 6 && plan
           ? " " + t.askLesson
-          : page === 4
-            ? " " + t.askKit
+          : page === 4 && plan
+            ? ". " + t.askLesson
             : "");
   const [chosen, chooseVoice] = useState<Record<string, string>>({});
   const speaker = chosen[lang] ?? localStorage.getItem("speaker-" + lang) ?? "";
@@ -1411,6 +1367,30 @@ export function App({
         }
       }
       if (!waitingRef.current) {
+        // Generated supplies may not have a product ID. Only mark an exact,
+        // unambiguous match in this step, never guess from an unrelated noun.
+        if (plan && !asksMaterials(plain) && command(plain) === "own") {
+          const noun = plain
+            .replace(
+              /^i (already )?(have|own|got) (a |an |some |the |my )?/,
+              "",
+            )
+            .replace(/ at home$/, "");
+          const matches = required(plan, Math.max(0, next)).filter(
+            (i) =>
+              plan.supplies[i].name.toLowerCase() === noun && !findItem(noun),
+          );
+          if (matches.length === 1) {
+            const i = matches[0];
+            setItem(i, "own");
+            const updated = items.map((v, j) => (i === j ? "own" : v));
+            return (lastReply.current = [
+              t.own + " — " + plan.supplies[i].name,
+              materialList(plan, Math.max(0, next), updated, s.cart, t).words,
+              nextQuestion("lesson"),
+            ].join(". "));
+          }
+        }
         const focused = products.find(
           (p) => point === "item-" + p.id && locate(point),
         );
@@ -1457,7 +1437,7 @@ export function App({
         )
           words = cards[choice].hobby.name;
         if (
-          orient.test(plain) ||
+          (orient.test(plain) && !asksMaterials(plain)) ||
           /^(where is|show me) (the )?(done|finish|video|watch|review|add all) (button|option)/.test(
             plain,
           )
@@ -1496,15 +1476,21 @@ export function App({
             last === "confirm" ||
             last === "suggestion" ||
             last === "time" ||
-            last === "all"
-          )
+            last === "all" ||
+            last === "offer"
+          ) {
+            if (page === 4 && plan && last !== "confirm") {
+              proposed.current = "lesson";
+              return (lastReply.current = screenHint() + ". " + t.askLesson);
+            }
             return lastReply.current;
+          }
           proposed.current = screenPrompt();
           return (lastReply.current =
             (el ? t.coachPoint + " " : "") +
             screenHint() +
-            (page === 4
-              ? " " + t.askKit
+            (page === 4 && plan
+              ? ". " + t.askLesson
               : page === 6 && plan
                 ? " " + t.askLesson
                 : ""));
@@ -1586,7 +1572,7 @@ export function App({
             " " +
             (pref.speed < 1 ? t.slow : pref.speed === 1 ? t.regular : t.fast)
           : t.textSize + " " + [t.regular, t.large, t.largest][pref.size!];
-        return label + ". " + (lastReply.current || greeting);
+        return label;
       }
       const language = languageRequest(plain);
       if (language) {
@@ -1693,6 +1679,7 @@ export function App({
           plan &&
             (last === "supplies" ||
               last === "all" ||
+              last === "offer" ||
               last === "confirm" ||
               last === "cart" ||
               hobbies.includes(last))
@@ -1705,6 +1692,8 @@ export function App({
         proposed.current = "finish";
         return (lastReply.current = t.coachDone);
       }
+      if (yes && last === "materials")
+        return (lastReply.current = nextQuestion("lesson"));
       if (yes && (!last || last === "finish"))
         return last === "finish"
           ? (lastReply.current =
@@ -1720,6 +1709,7 @@ export function App({
               : "";
       if (
         !forced &&
+        !asksMaterials(plain) &&
         live &&
         /^(how (do|can|should)|where (can|is|are)|which button|why |what does |i('m| am) stuck|can you explain|मुझे समझ|कैसे |எப்படி|ಹೇಗೆ)|कैसे कर|समझ नहीं|समझाइए|புரியவில்லை|ಅರ್ಥವಾಗಲಿಲ್ಲ/i.test(
           plain,
@@ -1776,7 +1766,7 @@ export function App({
             spokenMessage && !/[.?!।]$/.test(spokenMessage)
               ? spokenMessage + "."
               : spokenMessage,
-            followUp(prompt || ""),
+            prompt ? followUp(prompt) : "",
           ]
             .filter(Boolean)
             .join(" ");
@@ -2131,7 +2121,7 @@ export function App({
       </dl>
     );
   }
-  const [storyOpen, openStory] = useState(location.hash === "#purpose");
+
   const story = purpose[lang];
   useEffect(() => {
     const onHash = () => {
@@ -2163,52 +2153,69 @@ export function App({
     return (
       <main className="story">
         <div className="row spread">
-          <span className="logo">punar</span>
+          <span className="logo">
+            <Flower2 /> punar
+          </span>
           <button className="light" onClick={closeStory}>
             {t.close}
           </button>
         </div>
         <article>
-          <h1
-            tabIndex={-1}
-            ref={(node) => {
-              if (node && !node.dataset.focused) {
-                node.dataset.focused = "1";
-                node.focus();
-              }
-            }}
-          >
-            {story[0]}
-          </h1>
-          <div className="row">
-            {read(story.slice(1).join(" "))}
+          <div className="storyHero">
+            <div>
+              <h1
+                tabIndex={-1}
+                ref={(node) => {
+                  if (node && !node.dataset.focused) {
+                    node.dataset.focused = "1";
+                    node.focus();
+                  }
+                }}
+              >
+                {story[0]}
+              </h1>
+              <div className="storyTag">{t.tag}</div>
+            </div>
+            <Art i={0} />
+          </div>
+          <div className="row storyAudio" aria-live="polite">
+            {read(story.slice(1).join(" "), narrator[lang])}
             {busy && t.wait}
             {error && t.error}
             {audio && <audio ref={player} src={audio} controls />}
             {(audio || speaking) && <button onClick={silence}>{t.stop}</button>}
           </div>
-          <p className="storyLead">{story[1]}</p>
-          <p>
-            {story[2]}{" "}
-            <a
-              href="https://link.springer.com/article/10.1186/s12889-026-30879-8"
-              rel="noopener noreferrer"
-            >
-              LASI ↗
-            </a>
-          </p>
-          <p>
-            {story[3]}{" "}
-            <a
-              href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=2240723"
-              rel="noopener noreferrer"
-            >
-              PIB ↗
-            </a>
-          </p>
-          <p>{story[4]}</p>
-          <p>{story[5]}</p>
-          <strong>Rahul Prasad</strong>
+          <div className="storyLetter">
+            <p className="storyLead">{story[1]}</p>
+            <strong>Rahul Prasad</strong>
+          </div>
+          <div className="storyStats">
+            <p>
+              <b aria-hidden="true">{story[2].match(/\p{N}+%/u)?.[0]}</b>
+              {story[2]}{" "}
+              <a
+                href="https://link.springer.com/article/10.1186/s12889-026-30879-8"
+                rel="noopener noreferrer"
+              >
+                LASI ↗
+              </a>
+            </p>
+            <p>
+              <b aria-hidden="true">{story[3].match(/\p{N}+%/u)?.[0]}</b>
+              {story[3]}{" "}
+              <a
+                href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=2240723"
+                rel="noopener noreferrer"
+              >
+                PIB ↗
+              </a>
+            </p>
+          </div>
+          <div className="storyEnd">
+            <p>{story[4]}</p>
+            <Flower2 aria-hidden="true" />
+            <p>{story[5]}</p>
+          </div>
         </article>
         <button onClick={closeStory}>{t.close}</button>
       </main>

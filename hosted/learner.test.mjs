@@ -109,3 +109,15 @@ for (const words of [
 ])
   assert.ok(delegatesChoice(words), words);
 assert.ok(!delegatesChoice("I don't know how to knit a scarf"));
+assert.ok(
+  isPlaybackEcho(
+    "For this step you need cotton, needles and thread",
+    "For this step you need cotton, needle and thread.",
+  ),
+);
+assert.ok(
+  !isPlaybackEcho(
+    "For this step I already have a needle",
+    "For this step you need a needle.",
+  ),
+);

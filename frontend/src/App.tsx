@@ -589,7 +589,8 @@ export function App({
             listen(
               cmd === "resume"
                 ? step!.instruction
-                : materialList(plan, Math.max(0, next), items, s.cart, t).words,
+                : materialList(plan, Math.max(0, next), items, s.cart, t, lang)
+                    .words,
             ),
           );
           return;
@@ -932,7 +933,14 @@ export function App({
         continue;
       }
       if (action === "all" && plan) {
-        const { extra } = materialList(plan, Math.max(0, next), owned, cart, t);
+        const { extra } = materialList(
+          plan,
+          Math.max(0, next),
+          owned,
+          cart,
+          t,
+          lang,
+        );
         if (!Object.keys(extra).length) {
           target = 4;
           continue;
@@ -1033,13 +1041,15 @@ export function App({
           owned,
           cart,
           t,
+          lang,
         );
         const canAdd = Object.keys(extra).length > 0;
         const firstList =
           page !== 4 && firstAction === "supplies" && canAdd && !turn?.forced;
         const quote = canAdd && asksPrice.test(localCommand(text, lang));
         message = [
-          firstAction === "own" && message,
+          firstAction === "own" &&
+            (lang === "en" ? "Got it. I’ve marked that as yours" : message),
           words,
           firstList &&
             !quote &&
@@ -1190,7 +1200,10 @@ export function App({
           offer: t.askAdd,
           all: t.askAdd,
           cart: t.askCart,
-          lesson: t.askLesson,
+          lesson:
+            lang === "en" && page === 4
+              ? "Shall we go back to your lesson?"
+              : t.askLesson,
           earn: t.askEarn,
           finish: t.coachDone,
           confirm: t.confirmAdd,
@@ -1227,7 +1240,8 @@ export function App({
     if (page === 2) return practice ? t.group : t.coachMarket;
     if (page === 3) return t.coachPrice;
     if (page === 4 && plan)
-      return materialList(plan, Math.max(0, next), items, s.cart, t).words;
+      return materialList(plan, Math.max(0, next), items, s.cart, t, lang)
+        .words;
     if (page === 5) return current?.title + ". " + t.askEarn;
     if (plan && next < 0) return t.done + ". " + t.askEarn;
     if (page === 1 && plan) return instruction + " " + t.coachDone;
@@ -1385,8 +1399,11 @@ export function App({
             setItem(i, "own");
             const updated = items.map((v, j) => (i === j ? "own" : v));
             return (lastReply.current = [
-              t.own + " — " + plan.supplies[i].name,
-              materialList(plan, Math.max(0, next), updated, s.cart, t).words,
+              lang === "en"
+                ? "Got it. I’ve marked that as yours"
+                : t.own + " — " + plan.supplies[i].name,
+              materialList(plan, Math.max(0, next), updated, s.cart, t, lang)
+                .words,
               nextQuestion("lesson"),
             ].join(". "));
           }
@@ -1974,6 +1991,7 @@ export function App({
   const kit = (index: number) =>
     plan && (
       <Kit
+        lang={lang}
         index={index}
         plan={plan}
         cart={s.cart}

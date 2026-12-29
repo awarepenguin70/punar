@@ -40,25 +40,25 @@ with sync_playwright() as pw:
     say("another", "Rangoli")
     say("another", "embroidery")
     say("yes", "cotton")
-    say("yes", "Cloth, Needle, Thread")
+    say("yes", "Cloth, Needle, and Thread")
     for question in (
         "What materials do I want?",
         "What do I need to buy?",
         "What should I get for this lesson?",
     ):
-        say(question, "Cloth, Needle, Thread")
+        say(question, "Cloth, Needle, and Thread")
         assert "₹" not in p.evaluate("window.prompts.at(-1)")
     expect(p.locator(".cartButton")).to_contain_text("(0)")
-    say("I already have a needle at home", "Cloth, Thread")
-    say("what else do I need", "Cloth, Thread")
+    say("I already have a needle at home", "Cloth and Thread")
+    say("what else do I need", "Cloth and Thread")
     assert "Needle" not in p.evaluate("window.prompts.at(-1)")
-    say("repeat", "Cloth, Thread")
+    say("repeat", "Cloth and Thread")
     expect(p.locator(".cartButton")).to_contain_text("(0)")
     say("how much will it cost", "₹228")
     say("yes", "₹228")
     expect(p.locator(".cartButton")).to_contain_text("(2)")
     say("yes", "₹228")
-    say("what materials do I need", "In cart")
+    say("what materials do I need", "Already in your cart")
     assert "₹" not in p.evaluate("window.prompts.at(-1)")
     say("yes", "Thread the needle")
     say("wait", "two minutes")

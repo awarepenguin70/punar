@@ -6,6 +6,7 @@ import {
   sum,
   type Cart,
 } from "./Products";
+import type { Lang } from "./i18n";
 import type { Plan } from "./catalog";
 import type { ReactNode } from "react";
 import { ShoppingBag } from "lucide-react";
@@ -22,6 +23,7 @@ export function materialList(
   items: string[],
   cart: Cart,
   t: Record<string, string>,
+  lang: Lang,
 ) {
   const ids = required(plan, index);
   const missing = ids.filter(
@@ -43,10 +45,23 @@ export function materialList(
       extra[id] = 1;
     }
   }
+  const english = lang === "en";
+  const format = (values: string[]) =>
+    english ? new Intl.ListFormat("en-US").format(values) : values.join(", ");
   const words = [
-    names.length && t.need + " — " + names.join(", "),
-    outside.length && t.need + " — " + outside.join(", ") + ". " + t.noStock,
-    basket.length && t.inCart + " — " + basket.join(", "),
+    names.length &&
+      (english ? "For this step, you still need " : t.need + " — ") +
+        format(names),
+    outside.length &&
+      (english
+        ? (names.length ? "You’ll also need " : "You’ll need ") +
+          format(outside) +
+          ". Please look for " +
+          (outside.length === 1 ? "it" : "them") +
+          " locally"
+        : t.need + " — " + format(outside) + ". " + t.noStock),
+    basket.length &&
+      (english ? "Already in your cart — " : t.inCart + " — ") + format(basket),
     !missing.length &&
       ((!plan.supplies.length && plan.steps[index]?.needs) || t.ready),
   ]
@@ -55,6 +70,7 @@ export function materialList(
   return { missing, words, extra };
 }
 export function Kit({
+  lang,
   plan,
   index,
   items,
@@ -66,6 +82,7 @@ export function Kit({
   prices,
   open,
 }: {
+  lang: Lang;
   plan: Plan;
   index: number;
   items: string[];
@@ -81,7 +98,14 @@ export function Kit({
     index < 0 ? plan.supplies.map((_, i) => i) : required(plan, index);
   if (!ids.length) return null;
   const essential = ids.filter((i) => !plan.supplies[i].optional);
-  const { missing, words, extra } = materialList(plan, index, items, cart, t);
+  const { missing, words, extra } = materialList(
+    plan,
+    index,
+    items,
+    cart,
+    t,
+    lang,
+  );
   const add = sum(extra, prices);
   return (
     <section className="kit">

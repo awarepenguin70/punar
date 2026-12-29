@@ -75,7 +75,7 @@ with sync_playwright() as pw:
             expect(p.locator(".cartButton")).to_contain_text("(3)")
         if i == 5:
             expect(p.locator(".cartButton")).to_contain_text("(2)")
-            expect(p.locator(".status")).to_contain_text("In cart")
+            expect(p.locator(".status")).to_contain_text("Already in your cart")
         p.evaluate("tone(347,0.017)")
         p.locator("[data-phase=listening]").wait_for(timeout=800)
         p.locator("[data-phase=listening]").wait_for(state="detached")

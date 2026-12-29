@@ -122,13 +122,13 @@ with sync_playwright() as pw:
     assert "running stitch" in calls[-1]["question"]
     materials = say(8, "What materials do I need to buy?")
     assert (
-        "Cloth, Needle, Thread" in materials
+        "Cloth, Needle, and Thread" in materials
         and "Ribbon" in materials
         and "₹" not in materials
     )
     say(9, materials, False)
-    assert "Cloth, Thread" in say(10, "I already have a needle.")
-    assert "Already own" in say(11, "I already have ribbon.")
+    assert "Cloth and Thread" in say(10, "I already have a needle.")
+    assert "marked that as yours" in say(11, "I already have ribbon.")
     remaining = say(12, "What else do I need?")
     assert (
         "Needle" not in remaining and "Ribbon" not in remaining and "₹" not in remaining
